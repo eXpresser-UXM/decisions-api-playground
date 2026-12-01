@@ -180,6 +180,13 @@ function AnswerView({ answer, question }: { answer: Answer; question?: Question 
           />
         </Box>
       )
+    case 'unselected-branch':
+      return (
+        <Box>
+          <AnswerHead name={answer.name} kind="Choice" question={question} />
+          <Typography color="text.secondary">{t('unselectedBranch')}</Typography>
+        </Box>
+      )
     case 'refusal':
       return (
         <Box>

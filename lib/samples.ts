@@ -1,6 +1,7 @@
 import { LANGUAGES, type Locale } from './i18n'
 import { ENGLISH_SAMPLE_GROUPS } from './samplesEn'
 import { JAPANESE_SAMPLE_GROUPS } from './samplesJa'
+import type { ChoiceBranches } from './sampleChoiceBranches'
 import type { Question } from './types'
 
 export const SAMPLE_PURPOSES = ['routing', 'analysis', 'guardrails', 'automation', 'stress'] as const
@@ -13,6 +14,8 @@ export type SampleDefinition = {
   description: string
   source?: { label: string; url: string }
   questions: Question[]
+  textOnly?: true
+  choiceBranches?: ChoiceBranches
   samples: { text: string; note: string; label?: string }[]
 }
 

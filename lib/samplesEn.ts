@@ -1,3 +1,4 @@
+import { JAPANESE_FOOD_SAMPLES } from './japaneseFoodSamples'
 import { DEFAULT_ENGLISH_QUESTIONS } from './questions'
 import type { SampleDefinition } from './samples'
 import type { Question } from './types'
@@ -301,4 +302,5 @@ export const ENGLISH_SAMPLE_GROUPS: SampleDefinition[] = [
       { text: 'The state has a long Pacific coastline and mountain ranges.', note: 'Several choices are plausible.' },
     ],
   },
+  ...JAPANESE_FOOD_SAMPLES.en,
 ]

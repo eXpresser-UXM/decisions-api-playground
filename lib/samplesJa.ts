@@ -1,6 +1,7 @@
 // サンプル一覧。同じ Questions を使うサンプルをグループにまとめる。
 // サンプルを押すと State（問い合わせ文）とグループの Questions の両方を置き換える。
 // 文章は架空のもの（実在の人物・会社・データは使わない）か、各社の公式ドキュメントの例（source に出典を書く）
+import { JAPANESE_FOOD_SAMPLES } from './japaneseFoodSamples'
 import { DEFAULT_QUESTIONS } from './questions'
 import { STRESS_SAMPLE_GROUPS } from './stressSamples'
 import type { SampleDefinition } from './samples'
@@ -517,4 +518,5 @@ export const JAPANESE_SAMPLE_GROUPS: SampleDefinition[] = [
   },
   // 選択肢や問いが多い場合の耐久テスト（lib/stressSamples.ts）
   ...STRESS_SAMPLE_GROUPS,
+  ...JAPANESE_FOOD_SAMPLES.ja,
 ]

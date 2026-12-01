@@ -36,6 +36,7 @@ export type Answer =
   | { kind: 'score'; name: string; score: number; probabilities: Probability[]; confidence: number }
   | { kind: 'predicate'; name: string; probability: number }
   | { kind: 'refusal'; name: string }
+  | { kind: 'unselected-branch'; name: string }
   /** その API では判定できない問い（例：Jev に画像の問い） */
   | { kind: 'unsupported'; name: string; reason: 'noImage' }
 

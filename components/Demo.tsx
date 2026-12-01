@@ -37,6 +37,8 @@ import {
 } from '@/lib/jev'
 import { LANGUAGES, LANGUAGE_NAMES, isLocale, type Locale } from '@/lib/i18n'
 import { DEFAULT_QUESTIONS_BY_LOCALE } from '@/lib/questions'
+import { projectChoiceBranches } from '@/lib/sampleChoiceBranches'
+import type { SampleDefinition } from '@/lib/samples'
 import type { Answer, ApiId, ApiResult, Keys, Question } from '@/lib/types'
 import { ImageAttach, type AttachedImage } from './ImageAttach'
 import { useLocale } from './Locale'
@@ -49,6 +51,7 @@ import { Settings } from './Settings'
 const DOCS_URL = 'https://github.com/eXpresser-UXM/decisions-api-playground/blob/main/docs'
 
 type Screen = 'judge' | 'settings'
+type QuestionSet = { locale: Locale; questions: Question[] } & Pick<SampleDefinition, 'textOnly' | 'choiceBranches'>
 
 const IDLE: Record<ApiId, ApiResult> = { jev: { state: 'idle' }, decisions: { state: 'idle' } }
 
@@ -71,17 +74,19 @@ export function Demo() {
   const [running, setRunning] = useState(false)
   const [image, setImage] = useState<AttachedImage | null>(null)
   // Questions（画面で追加・編集・削除できる。メモリのみで、再読み込みで初期値に戻る）
-  const [questionSet, setQuestionSet] = useState<{ locale: Locale; questions: Question[] } | null>(null)
+  const [questionSet, setQuestionSet] = useState<QuestionSet | null>(null)
   const questionLocale = questionSet?.locale ?? locale
   const questions = questionSet?.questions ?? DEFAULT_QUESTIONS_BY_LOCALE[locale]
   // 直前に判定した問い。問いや画像を変えても表示中の結果（行数・問いの説明）がずれないよう判定時に決める
   const [judgedQuestions, setJudgedQuestions] = useState<Question[]>([])
 
   // 画像の問いは画像を添付したときだけ判定する
-  const askedQuestions = questions.filter((q) => !q.image || image)
+  const activeImage = questionSet?.textOnly ? null : image
+  const askedQuestions = questions.filter((q) => !q.image || activeImage)
 
   const judge = async () => {
     const allQuestions = askedQuestions
+    const projection = questionSet?.choiceBranches && projectChoiceBranches(allQuestions, questionSet.choiceBranches)
     // このアプリでは Jev にテキストのみ送るため、画像の問いを除く
     const jevQuestions = allQuestions.filter((q) => !q.image)
     const jev: ApiJob<JevResponse> = {
@@ -92,12 +97,13 @@ export function Demo() {
       parse: (res) => {
         const answers = parseJevResponse(jevQuestions, res)
         // 結果欄の行を Decisions API とそろえるため、画像の問いも同じ位置に「画像非対応」として並べる
-        return allQuestions.map(
+        const aligned = allQuestions.map(
           (q): Answer =>
             q.image
               ? { kind: 'unsupported', name: q.name, reason: 'noImage' }
               : answers.find((a) => a.name === q.name)!,
         )
+        return projection ? projection.answers(aligned) : aligned
       },
       model: (res) => res.model,
       usage: parseJevUsage,
@@ -107,13 +113,16 @@ export function Demo() {
       id: 'decisions',
       apiKey: keys.openai,
       hasEnvKey: envStatus.openai,
-      request: buildDecisionsRequest(allQuestions, buildDecisionsInput(text, image?.dataUrl), questionLocale),
-      parse: (res) => parseDecisionsResponse(allQuestions, res),
+      request: buildDecisionsRequest(allQuestions, buildDecisionsInput(text, activeImage?.dataUrl), questionLocale),
+      parse: (res) => {
+        const answers = parseDecisionsResponse(allQuestions, res)
+        return projection ? projection.answers(answers) : answers
+      },
       model: (res) => res.model,
       usage: parseDecisionsUsage,
     }
     setRunning(true)
-    setJudgedQuestions(allQuestions)
+    setJudgedQuestions(projection?.questions ?? allQuestions)
     setResults(IDLE)
     await runAll([jev, decisions], (id, result) => setResults((prev) => ({ ...prev, [id]: result })))
     setRunning(false)
@@ -168,7 +177,12 @@ export function Demo() {
             <SampleList
               onPick={(sample, group) => {
                 setText(sample)
-                setQuestionSet({ locale: group.language, questions: group.questions })
+                setQuestionSet({
+                  locale: group.language,
+                  questions: group.questions,
+                  textOnly: group.textOnly,
+                  choiceBranches: group.choiceBranches,
+                })
               }}
             />
 
@@ -194,10 +208,16 @@ export function Demo() {
                     slotProps={{ htmlInput: { 'aria-label': t('state') } }}
                     sx={{ flex: 1, '& .MuiInputBase-root': { height: '100%', alignItems: 'flex-start' } }}
                   />
-                  <ImageAttach image={image} onChange={setImage} />
+                  {!questionSet?.textOnly && <ImageAttach image={image} onChange={setImage} />}
                 </Stack>
               </Paper>
-              <QuestionList questions={questions} onChange={(next) => setQuestionSet({ locale: questionLocale, questions: next })} />
+              <QuestionList
+                questions={questions}
+                onChange={(next) => {
+                  // 編集後は、利用者が設定した問いを結果にもすべて表示する。
+                  setQuestionSet({ locale: questionLocale, questions: next, textOnly: questionSet?.textOnly })
+                }}
+              />
             </Box>
 
             <Stack direction="row" spacing={2} sx={{ alignItems: 'center', justifyContent: 'flex-end' }}>

@@ -124,6 +124,7 @@ const messages = {
   topLevel: ["最も確率が高い段階：{label}（{index}）","Most likely level: {label} ({index})"],
   yesProbability: ["「はい」の確率","Probability of Yes"],
   refusal: ["回答が返りませんでした（refusal）。","The API returned a refusal."],
+  unselectedBranch: ["ルーツを選べなかったため、料理の候補を絞れませんでした。", "No root was selected, so there is no dish result for this branch."],
   unsupported: ["対象外","Unsupported"],
   responseTime: ["応答時間（API）","API response time"],
   roundTrip: ["ブラウザからの往復 {time}","Browser round trip: {time}"],
