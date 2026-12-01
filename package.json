@@ -22,7 +22,7 @@
     "@mui/material-nextjs": "^9.6.0",
     "@typesafe-ai/sdk": "^0.6.0",
     "axios": "^1.20.0",
-    "monaco-editor": "^0.57.0",
+    "monaco-editor": "^0.58.0",
     "next": "16.4.6",
     "openai": "^7.32.0",
     "react": "19.3.1",
