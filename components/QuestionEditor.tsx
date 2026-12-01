@@ -24,6 +24,7 @@ import CloseIcon from '@mui/icons-material/Close'
 import SaveIcon from '@mui/icons-material/Save'
 import { validateQuestion } from '@/lib/questionValidation'
 import type { Question } from '@/lib/types'
+import { useLocale } from './Locale'
 
 type Kind = Question['kind']
 
@@ -40,26 +41,11 @@ export const KIND_LABEL: Record<Kind, string> = {
   predicate: 'Noul / predicate',
 }
 
-/** 種類ごとの説明（https://docs.typesafe.ai/primitives と Decisions API ガイドの定義をもとに日本語で） */
-const KIND_DESCRIPTION: Record<Kind, { summary: string; detail: string; example: string }> = {
-  choice: {
-    summary: '用意した選択肢の中から、いちばん当てはまるものを1つ選びます。',
-    detail: '答えは、選ばれた選択肢・選択肢ごとの確率・Confidence（どのくらい確信があるか）です。選択肢に順番がない分類に使います。',
-    example: '例：問い合わせをどの担当に回すか、レビューの話題は何か',
-  },
-  score: {
-    summary: '低い → 高いの順に並べた段階で、どのくらいかを評価します。',
-    detail:
-      '答えは、段階の番号（0から）を確率で重み付けした平均値（段階の間の値にもなります）・段階ごとの確率・Confidence です。程度や強さのように順番がある評価に使います。',
-    example: '例：お客さんの怒りの度合い、緊急度、満足度',
-  },
-  predicate: {
-    summary: '「はい／いいえ」で答えられる問いに、「はい」である確率（0〜1）を返します。',
-    detail:
-      'Jev では Noul、Decisions API では predicate と呼びます。「はい」「いいえ」とする条件を書くと、Jev には条件として、Decisions API には問いの補足として送ります。',
-    example: '例：本人確認が必要か、急ぎの問い合わせか、秘密情報が書かれているか',
-  },
-}
+const KIND_DESCRIPTION = {
+  choice: ['choiceSummary', 'choiceDetail', 'choiceExample'],
+  score: ['scoreSummary', 'scoreDetail', 'scoreExample'],
+  predicate: ['predicateSummary', 'predicateDetail', 'predicateExample'],
+} as const
 
 type Row = { key: string; description: string }
 
@@ -121,9 +107,11 @@ type Props = {
 
 /** 開くたびに key を変えてマウントし直す前提（初期値は question から作る） */
 export function QuestionEditor({ question, otherNames, onSave, onClose }: Props) {
+  const { locale, t } = useLocale()
   const [draft, setDraft] = useState<Draft>(() => toDraft(question))
+  const [summary, detail, example] = KIND_DESCRIPTION[draft.kind]
   const [touched, setTouched] = useState(false)
-  const errors = validateQuestion(fromDraft(draft), otherNames)
+  const errors = validateQuestion(fromDraft(draft), otherNames, locale)
   const set = (patch: Partial<Draft>) => setDraft((d) => ({ ...d, ...patch }))
   const setRow = (i: number, patch: Partial<Row>) =>
     setDraft((d) => ({ ...d, rows: d.rows.map((r, j) => (j === i ? { ...r, ...patch } : r)) }))
@@ -135,12 +123,12 @@ export function QuestionEditor({ question, otherNames, onSave, onClose }: Props)
 
   const rowsLabel =
     draft.kind === 'choice'
-      ? { title: '選択肢', key: '値（例：faq）', add: '選択肢を追加' }
-      : { title: '段階（低い → 高いの順）', key: '段階の名前（例：穏やか）', add: '段階を追加' }
+      ? { title: t('choices'), key: t('choiceValue'), add: t('addChoice') }
+      : { title: t('levels'), key: t('levelName'), add: t('addLevel') }
 
   return (
     <Dialog open onClose={onClose} fullWidth maxWidth="md">
-      <DialogTitle>{question ? `問いを編集：${question.name}` : '問いを追加'}</DialogTitle>
+      <DialogTitle>{question ? t('editQuestion', { name: question.name }) : t('addQuestion')}</DialogTitle>
       <DialogContent dividers>
         <Stack spacing={2.5}>
           <ToggleButtonGroup
@@ -160,25 +148,25 @@ export function QuestionEditor({ question, otherNames, onSave, onClose }: Props)
           {/* 選んでいる種類が何をするものかの説明 */}
           <Alert severity="info" variant="outlined" icon={KIND_ICON[draft.kind]}>
             <Typography variant="body2" sx={{ fontWeight: 600 }}>
-              {KIND_LABEL[draft.kind]}：{KIND_DESCRIPTION[draft.kind].summary}
+              {KIND_LABEL[draft.kind]} · {t(summary)}
             </Typography>
             <Typography variant="body2" sx={{ mt: 0.5 }}>
-              {KIND_DESCRIPTION[draft.kind].detail}
+              {t(detail)}
             </Typography>
             <Typography variant="caption" color="text.secondary" component="div" sx={{ mt: 0.5 }}>
-              {KIND_DESCRIPTION[draft.kind].example}
+              {t(example)}
             </Typography>
           </Alert>
 
           <TextField
-            label="名前"
+            label={t('name')}
             value={draft.name}
             onChange={(e) => set({ name: e.target.value })}
-            helperText="答えを見分けるための名前（Jev の questions のキー／Decisions API の name）"
+            helperText={t('nameHelp')}
             slotProps={{ htmlInput: { spellCheck: false, style: { fontFamily: 'monospace' } } }}
           />
           <TextField
-            label="問い（instructions）"
+            label={t('instructions')}
             multiline
             minRows={2}
             value={draft.instructions}
@@ -188,15 +176,15 @@ export function QuestionEditor({ question, otherNames, onSave, onClose }: Props)
           {draft.kind === 'predicate' ? (
             <Stack spacing={2}>
               <TextField
-                label="「はい」とする条件（任意）"
+                label={t('whenTrue')}
                 value={draft.whenTrue}
                 onChange={(e) => set({ whenTrue: e.target.value })}
               />
               <TextField
-                label="「いいえ」とする条件（任意）"
+                label={t('whenFalse')}
                 value={draft.whenFalse}
                 onChange={(e) => set({ whenFalse: e.target.value })}
-                helperText="Jev には criteria の true／false として、Decisions API には補足欄がないため問いの後ろに付けて送ります"
+                helperText={t('predicateHelp')}
               />
             </Stack>
           ) : (
@@ -219,14 +207,14 @@ export function QuestionEditor({ question, otherNames, onSave, onClose }: Props)
                   />
                   <TextField
                     size="small"
-                    label="説明（任意）"
+                    label={t('description')}
                     value={r.description}
                     onChange={(e) => setRow(i, { description: e.target.value })}
                     sx={{ flex: 1 }}
                   />
                   <IconButton
                     color="error"
-                    aria-label="この行を削除"
+                    aria-label={t('deleteRow')}
                     onClick={() => set({ rows: draft.rows.filter((_, j) => j !== i) })}
                     disabled={draft.rows.length <= 2}
                   >
@@ -244,7 +232,7 @@ export function QuestionEditor({ question, otherNames, onSave, onClose }: Props)
                 </Button>
                 {draft.kind === 'score' && draft.rows.length > 1 && (
                   <Button size="small" startIcon={<SwapVertIcon />} onClick={() => set({ rows: [...draft.rows].reverse() })}>
-                    順番を逆にする
+                    {t('reverse')}
                   </Button>
                 )}
               </Stack>
@@ -253,7 +241,7 @@ export function QuestionEditor({ question, otherNames, onSave, onClose }: Props)
 
           <FormControlLabel
             control={<Checkbox checked={draft.image} onChange={(e) => set({ image: e.target.checked })} />}
-            label="画像の問い（画像を添付したときだけ Decisions API で判定）"
+            label={t('imageQuestion')}
           />
 
           {touched && errors.length > 0 && (
@@ -267,7 +255,7 @@ export function QuestionEditor({ question, otherNames, onSave, onClose }: Props)
       </DialogContent>
       <DialogActions>
         <Button startIcon={<CloseIcon />} onClick={onClose}>
-          キャンセル
+          {t('cancel')}
         </Button>
         <Button
           variant="contained"
@@ -275,7 +263,7 @@ export function QuestionEditor({ question, otherNames, onSave, onClose }: Props)
           onClick={save}
           disabled={touched && errors.length > 0}
         >
-          {question ? '保存' : '追加'}
+          {question ? t('save') : t('add')}
         </Button>
       </DialogActions>
     </Dialog>

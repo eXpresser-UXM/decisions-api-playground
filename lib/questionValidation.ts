@@ -1,4 +1,5 @@
 // Questions の入力チェック（編集ダイアログと JSON 編集で共通）
+import { DEFAULT_LOCALE, translate, type Locale } from './i18n'
 import type { Question } from './types'
 
 // 件数の上限は Jev のドキュメントによる（Choice は最大255、Score は2〜10段階。https://docs.typesafe.ai/api）
@@ -8,22 +9,22 @@ const MAX_LEVELS = 10
 const NAME_PATTERN = /^[A-Za-z][A-Za-z0-9_]*$/
 
 /** 1問分の中身をチェックする。otherNames はこの問い以外の名前（重複チェック用） */
-export function validateQuestion(q: Question, otherNames: string[]): string[] {
+export function validateQuestion(q: Question, otherNames: string[], locale: Locale = DEFAULT_LOCALE): string[] {
   const errors: string[] = []
   const name = q.name.trim()
-  if (!name) errors.push('名前を入力してください')
-  else if (!NAME_PATTERN.test(name)) errors.push('名前は英字で始め、英数字と _ だけにしてください（例：is_urgent）')
-  else if (otherNames.includes(name)) errors.push(`名前「${name}」はすでに使われています`)
-  if (!q.instructions.trim()) errors.push('問いを入力してください')
+  if (!name) errors.push(translate(locale, 'nameRequired'))
+  else if (!NAME_PATTERN.test(name)) errors.push(translate(locale, 'namePattern'))
+  else if (otherNames.includes(name)) errors.push(translate(locale, 'duplicateName', { name }))
+  if (!q.instructions.trim()) errors.push(translate(locale, 'instructionsRequired'))
   if (q.kind === 'choice' || q.kind === 'score') {
     const keys = q.kind === 'choice' ? q.options.map((o) => o.value.trim()) : q.levels.map((l) => l.label.trim())
-    const what = q.kind === 'choice' ? '選択肢の値' : '段階の名前'
+    const what = q.kind === 'choice' ? translate(locale, 'choiceValues') : translate(locale, 'levelNames')
     const max = q.kind === 'choice' ? MAX_CHOICES : MAX_LEVELS
-    if (keys.length < 2) errors.push(`${what}は2つ以上必要です`)
-    if (keys.length > max) errors.push(`${what}は${max}個までです`)
-    if (keys.some((k) => !k)) errors.push(`空の${what}があります`)
+    if (keys.length < 2) errors.push(translate(locale, 'minRows', { what }))
+    if (keys.length > max) errors.push(translate(locale, 'maxRows', { what, count: max }))
+    if (keys.some((k) => !k)) errors.push(translate(locale, 'emptyRows', { what }))
     const filled = keys.filter(Boolean)
-    if (q.kind === 'choice' && new Set(filled).size !== filled.length) errors.push('選択肢の値が重複しています')
+    if (q.kind === 'choice' && new Set(filled).size !== filled.length) errors.push(translate(locale, 'duplicateChoices'))
   }
   return errors
 }
@@ -32,12 +33,12 @@ const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object
 const optStr = (v: unknown) => v === undefined || typeof v === 'string'
 
 /** JSON の1要素を Question に変換する。形が違えばエラーの一覧を返す */
-function toQuestion(v: unknown): Question | string[] {
-  if (!isObj(v)) return ['オブジェクトではありません']
+function toQuestion(v: unknown, locale: Locale): Question | string[] {
+  if (!isObj(v)) return [translate(locale, 'jsonObject')]
   const errors: string[] = []
-  if (typeof v.name !== 'string') errors.push('name（文字列）がありません')
-  if (typeof v.instructions !== 'string') errors.push('instructions（文字列）がありません')
-  if (v.image !== undefined && typeof v.image !== 'boolean') errors.push('image は true／false にしてください')
+  if (typeof v.name !== 'string') errors.push(translate(locale, 'jsonName'))
+  if (typeof v.instructions !== 'string') errors.push(translate(locale, 'jsonInstructions'))
+  if (v.image !== undefined && typeof v.image !== 'boolean') errors.push(translate(locale, 'jsonImage'))
   const base = {
     name: String(v.name ?? '').trim(),
     instructions: String(v.instructions ?? '').trim(),
@@ -47,7 +48,7 @@ function toQuestion(v: unknown): Question | string[] {
     case 'choice': {
       const options = v.options
       if (!Array.isArray(options) || !options.every((o) => isObj(o) && typeof o.value === 'string' && optStr(o.description)))
-        return [...errors, 'options は { "value": 文字列, "description": 文字列（任意） } の配列にしてください']
+        return [...errors, translate(locale, 'jsonOptions')]
       if (errors.length) return errors
       return {
         ...base,
@@ -58,7 +59,7 @@ function toQuestion(v: unknown): Question | string[] {
     case 'score': {
       const levels = v.levels
       if (!Array.isArray(levels) || !levels.every((l) => isObj(l) && typeof l.label === 'string' && optStr(l.description)))
-        return [...errors, 'levels は { "label": 文字列, "description": 文字列（任意） } の配列にしてください']
+        return [...errors, translate(locale, 'jsonLevels')]
       if (errors.length) return errors
       return {
         ...base,
@@ -67,40 +68,41 @@ function toQuestion(v: unknown): Question | string[] {
       }
     }
     case 'predicate': {
-      if (!optStr(v.whenTrue) || !optStr(v.whenFalse)) errors.push('whenTrue／whenFalse は文字列にしてください')
+      if (!optStr(v.whenTrue) || !optStr(v.whenFalse)) errors.push(translate(locale, 'jsonCriteria'))
       if (errors.length) return errors
       const whenTrue = String(v.whenTrue ?? '').trim()
       const whenFalse = String(v.whenFalse ?? '').trim()
       return { ...base, kind: 'predicate', ...(whenTrue ? { whenTrue } : {}), ...(whenFalse ? { whenFalse } : {}) }
     }
     default:
-      return [...errors, 'kind は "choice"・"score"・"predicate" のどれかにしてください']
+      return [...errors, translate(locale, 'jsonKind')]
   }
 }
 
 /** Questions 全体の JSON を読み込む。問題があれば「何番目の、どの問いか」を付けたエラーを返す */
-export function parseQuestionsJson(text: string): { questions: Question[] } | { errors: string[] } {
+export function parseQuestionsJson(text: string, locale: Locale = DEFAULT_LOCALE): { questions: Question[] } | { errors: string[] } {
   let data: unknown
   try {
     data = JSON.parse(text)
   } catch (e) {
-    return { errors: [`JSON として読めません：${e instanceof Error ? e.message : String(e)}`] }
+    return { errors: [translate(locale, 'jsonInvalid', { error: e instanceof Error ? e.message : String(e) })] }
   }
-  if (!Array.isArray(data)) return { errors: ['全体を配列（[ ... ]）にしてください'] }
+  if (!Array.isArray(data)) return { errors: [translate(locale, 'jsonArray')] }
 
   const errors: string[] = []
   const questions: Question[] = []
   data.forEach((item, i) => {
-    const label = `${i + 1}番目${isObj(item) && typeof item.name === 'string' && item.name ? `（${item.name}）` : ''}`
-    const q = toQuestion(item)
+    const label = translate(locale, 'jsonItem', { count: i + 1 }) +
+      (isObj(item) && typeof item.name === 'string' && item.name ? translate(locale, 'jsonItemName', { name: item.name }) : '')
+    const q = toQuestion(item, locale)
     if (Array.isArray(q)) {
-      errors.push(...q.map((m) => `${label}：${m}`))
+      errors.push(...q.map((m) => translate(locale, 'jsonItemError', { item: label, error: m })))
       return
     }
     const others = data
       .filter((_, j) => j !== i)
       .map((o) => (isObj(o) && typeof o.name === 'string' ? o.name.trim() : ''))
-    errors.push(...validateQuestion(q, others).map((m) => `${label}：${m}`))
+    errors.push(...validateQuestion(q, others, locale).map((m) => translate(locale, 'jsonItemError', { item: label, error: m })))
     questions.push(q)
   })
   return errors.length ? { errors } : { questions }

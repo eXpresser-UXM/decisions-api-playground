@@ -19,7 +19,7 @@ export type ApiJob<Res> = {
   model: (response: Res) => string
   usage: (response: Res) => TokenUsage
   /** 呼び出さない理由（例：Jev に送れる問いがない）。指定すると呼び出さずにその旨を表示する */
-  skipReason?: string
+  skipReason?: 'noJevQuestions'
 }
 
 /** 1つの API を呼ぶ。往復時間は axios 呼び出しの前後を performance.now() で計測する */
@@ -49,6 +49,7 @@ async function runOne<Res>(job: ApiJob<Res>, onUpdate: (id: ApiId, result: ApiRe
         ms: null,
         error: {
           status: res.status,
+          code: res.status === 413 ? 'requestTooLarge' : 'invalidProxyResponse',
           // 413：Vercel などでリクエスト本体の上限（Vercel Functions は 4.5MB）を超えた。たいていは画像が大きすぎる
           message:
             res.status === 413

@@ -6,6 +6,7 @@ import Button from '@mui/material/Button'
 import Divider from '@mui/material/Divider'
 import Container from '@mui/material/Container'
 import Link from '@mui/material/Link'
+import MenuItem from '@mui/material/MenuItem'
 import Paper from '@mui/material/Paper'
 import Stack from '@mui/material/Stack'
 import Tab from '@mui/material/Tab'
@@ -29,29 +30,33 @@ import {
 } from '@/lib/decisions'
 import {
   buildJevRequest,
-  JEV_IMAGE_UNSUPPORTED,
   JEV_PRICING,
   parseJevResponse,
   parseJevUsage,
   type JevResponse,
 } from '@/lib/jev'
-import { DEFAULT_QUESTIONS } from '@/lib/questions'
+import { LANGUAGES, LANGUAGE_NAMES, isLocale, type Locale } from '@/lib/i18n'
+import { DEFAULT_QUESTIONS_BY_LOCALE } from '@/lib/questions'
+import { projectChoiceBranches } from '@/lib/sampleChoiceBranches'
+import type { SampleDefinition } from '@/lib/samples'
 import type { Answer, ApiId, ApiResult, Keys, Question } from '@/lib/types'
 import { ImageAttach, type AttachedImage } from './ImageAttach'
+import { useLocale } from './Locale'
 import { QuestionList } from './QuestionList'
 import { ResultPanel } from './ResultPanel'
 import { SampleList } from './SampleList'
 import { SectionTitle } from './SectionTitle'
 import { Settings } from './Settings'
 
-/** プレイグラウンドの使い方（GitHub 上の docs/usage.md） */
-const USAGE_URL = 'https://github.com/eXpresser-UXM/decisions-api-playground/blob/main/docs/usage.md'
+const DOCS_URL = 'https://github.com/eXpresser-UXM/decisions-api-playground/blob/main/docs'
 
 type Screen = 'judge' | 'settings'
+type QuestionSet = { locale: Locale; questions: Question[] } & Pick<SampleDefinition, 'textOnly' | 'choiceBranches'>
 
 const IDLE: Record<ApiId, ApiResult> = { jev: { state: 'idle' }, decisions: { state: 'idle' } }
 
 export function Demo() {
+  const { locale, setLocale, t } = useLocale()
   const [screen, setScreen] = useState<Screen>('settings')
   // APIキーはメモリ（state）にのみ保持する
   const [keys, setKeys] = useState<Keys>({ openai: '', typesafe: '' })
@@ -69,15 +74,19 @@ export function Demo() {
   const [running, setRunning] = useState(false)
   const [image, setImage] = useState<AttachedImage | null>(null)
   // Questions（画面で追加・編集・削除できる。メモリのみで、再読み込みで初期値に戻る）
-  const [questions, setQuestions] = useState<Question[]>(DEFAULT_QUESTIONS)
+  const [questionSet, setQuestionSet] = useState<QuestionSet | null>(null)
+  const questionLocale = questionSet?.locale ?? locale
+  const questions = questionSet?.questions ?? DEFAULT_QUESTIONS_BY_LOCALE[locale]
   // 直前に判定した問い。問いや画像を変えても表示中の結果（行数・問いの説明）がずれないよう判定時に決める
   const [judgedQuestions, setJudgedQuestions] = useState<Question[]>([])
 
   // 画像の問いは画像を添付したときだけ判定する
-  const askedQuestions = questions.filter((q) => !q.image || image)
+  const activeImage = questionSet?.textOnly ? null : image
+  const askedQuestions = questions.filter((q) => !q.image || activeImage)
 
   const judge = async () => {
     const allQuestions = askedQuestions
+    const projection = questionSet?.choiceBranches && projectChoiceBranches(allQuestions, questionSet.choiceBranches)
     // このアプリでは Jev にテキストのみ送るため、画像の問いを除く
     const jevQuestions = allQuestions.filter((q) => !q.image)
     const jev: ApiJob<JevResponse> = {
@@ -88,28 +97,32 @@ export function Demo() {
       parse: (res) => {
         const answers = parseJevResponse(jevQuestions, res)
         // 結果欄の行を Decisions API とそろえるため、画像の問いも同じ位置に「画像非対応」として並べる
-        return allQuestions.map(
+        const aligned = allQuestions.map(
           (q): Answer =>
             q.image
-              ? { kind: 'unsupported', name: q.name, reason: JEV_IMAGE_UNSUPPORTED }
+              ? { kind: 'unsupported', name: q.name, reason: 'noImage' }
               : answers.find((a) => a.name === q.name)!,
         )
+        return projection ? projection.answers(aligned) : aligned
       },
       model: (res) => res.model,
       usage: parseJevUsage,
-      skipReason: jevQuestions.length === 0 ? `送れる問いがありません（${JEV_IMAGE_UNSUPPORTED}）` : undefined,
+      skipReason: jevQuestions.length === 0 ? 'noJevQuestions' : undefined,
     }
     const decisions: ApiJob<DecisionsResponse> = {
       id: 'decisions',
       apiKey: keys.openai,
       hasEnvKey: envStatus.openai,
-      request: buildDecisionsRequest(allQuestions, buildDecisionsInput(text, image?.dataUrl)),
-      parse: (res) => parseDecisionsResponse(allQuestions, res),
+      request: buildDecisionsRequest(allQuestions, buildDecisionsInput(text, activeImage?.dataUrl), questionLocale),
+      parse: (res) => {
+        const answers = parseDecisionsResponse(allQuestions, res)
+        return projection ? projection.answers(answers) : answers
+      },
       model: (res) => res.model,
       usage: parseDecisionsUsage,
     }
     setRunning(true)
-    setJudgedQuestions(allQuestions)
+    setJudgedQuestions(projection?.questions ?? allQuestions)
     setResults(IDLE)
     await runAll([jev, decisions], (id, result) => setResults((prev) => ({ ...prev, [id]: result })))
     setRunning(false)
@@ -118,25 +131,39 @@ export function Demo() {
   return (
     <Box sx={{ minHeight: '100vh', bgcolor: 'background.default' }}>
       <AppBar position="static" color="default" elevation={0} sx={{ borderBottom: 1, borderColor: 'divider' }}>
-        <Toolbar sx={{ gap: 2 }}>
+        <Toolbar sx={{ gap: 2, py: { xs: 1, sm: 0.5 }, flexWrap: 'wrap' }}>
           <Typography variant="h6" component="h1" sx={{ fontWeight: 700 }}>
             Jev + OpenAI Decisions API Playground
           </Typography>
           <Box sx={{ flex: 1 }} />
-          {/* 使い方のページ（GitHub 上の docs/usage.md）を新しいタブで開く */}
           <Button
             variant="outlined"
-            href={USAGE_URL}
+            href={`${DOCS_URL}/${locale === 'en' ? 'usage.en.md' : 'usage.md'}`}
             target="_blank"
             rel="noopener noreferrer"
             startIcon={<HelpOutlineOutlinedIcon />}
             endIcon={<OpenInNewIcon fontSize="small" />}
           >
-            使い方
+            {t('help')}
           </Button>
+          <TextField
+            id="display-language"
+            select
+            size="small"
+            label={t('language')}
+            value={locale}
+            sx={{ minWidth: 130 }}
+            onChange={(e) => {
+              if (isLocale(e.target.value)) setLocale(e.target.value)
+            }}
+          >
+            {LANGUAGES.map((language) => (
+              <MenuItem key={language} value={language} lang={language}>{LANGUAGE_NAMES[language]}</MenuItem>
+            ))}
+          </TextField>
           <Tabs value={screen} onChange={(_, v: Screen) => setScreen(v)}>
-            <Tab value="judge" label="判定" icon={<FactCheckIcon />} iconPosition="start" />
-            <Tab value="settings" label="設定" icon={<SettingsIcon />} iconPosition="start" />
+            <Tab value="judge" label={t('judgeTab')} icon={<FactCheckIcon />} iconPosition="start" />
+            <Tab value="settings" label={t('settings')} icon={<SettingsIcon />} iconPosition="start" />
           </Tabs>
         </Toolbar>
       </AppBar>
@@ -150,7 +177,12 @@ export function Demo() {
             <SampleList
               onPick={(sample, group) => {
                 setText(sample)
-                setQuestions(group.questions)
+                setQuestionSet({
+                  locale: group.language,
+                  questions: group.questions,
+                  textOnly: group.textOnly,
+                  choiceBranches: group.choiceBranches,
+                })
               }}
             />
 
@@ -165,32 +197,38 @@ export function Demo() {
               }}
             >
               <Paper variant="outlined" sx={{ display: 'flex', flexDirection: 'column' }}>
-                <SectionTitle>State（判定する文章）</SectionTitle>
+                <SectionTitle>{t('state')}</SectionTitle>
                 <Stack spacing={2} sx={{ p: 2, flex: 1 }}>
                   <TextField
                     multiline
                     minRows={6}
                     value={text}
                     onChange={(e) => setText(e.target.value)}
-                    placeholder="判定したい文章を入力するか、「サンプル一覧を開く」から選んでください"
-                    slotProps={{ htmlInput: { 'aria-label': '判定する文章（State）' } }}
+                    placeholder={t('statePlaceholder')}
+                    slotProps={{ htmlInput: { 'aria-label': t('state') } }}
                     sx={{ flex: 1, '& .MuiInputBase-root': { height: '100%', alignItems: 'flex-start' } }}
                   />
-                  <ImageAttach image={image} onChange={setImage} />
+                  {!questionSet?.textOnly && <ImageAttach image={image} onChange={setImage} />}
                 </Stack>
               </Paper>
-              <QuestionList questions={questions} onChange={setQuestions} />
+              <QuestionList
+                questions={questions}
+                onChange={(next) => {
+                  // 編集後は、利用者が設定した問いを結果にもすべて表示する。
+                  setQuestionSet({ locale: questionLocale, questions: next, textOnly: questionSet?.textOnly })
+                }}
+              />
             </Box>
 
             <Stack direction="row" spacing={2} sx={{ alignItems: 'center', justifyContent: 'flex-end' }}>
               <Typography variant="body2" color="text.secondary">
                 {!text.trim()
-                  ? 'State（判定する文章）を入力してください'
+                  ? t('stateRequired')
                   : askedQuestions.length === 0
-                  ? '判定する問いがありません。Questions に問いを追加してください'
-                  : `${askedQuestions.length}問を判定します` +
+                  ? t('questionsRequired')
+                  : t('runCount', { count: askedQuestions.length }) +
                     (questions.length > askedQuestions.length
-                      ? `（画像の問い${questions.length - askedQuestions.length}問は、画像を添付すると判定します）`
+                      ? ` · ${t('imageRunCount', { count: questions.length - askedQuestions.length })}`
                       : '')}
               </Typography>
               <Button
@@ -201,7 +239,7 @@ export function Demo() {
                 startIcon={<PlayArrowIcon />}
                 sx={{ px: 5 }}
               >
-                判定する
+                {t('run')}
               </Button>
             </Stack>
 
@@ -218,22 +256,21 @@ export function Demo() {
               }}
             >
               <ResultPanel
-                title="Jev（TypeSafe）"
+                title={t('jevTitle')}
                 result={results.jev}
                 questions={judgedQuestions}
                 pricing={JEV_PRICING}
                 note={
                   <>
-                    ※ Jev の主な学習言語は英語で、日本語は精度が英語と同等ではないとされています（
+                    {t('jevLanguage')}{' '}
                     <Link href="https://docs.typesafe.ai/models#language-support" target="_blank" rel="noopener noreferrer">
-                      公式ドキュメント
+                      {t('docs')}
                     </Link>
-                    より）
                   </>
                 }
               />
               <ResultPanel
-                title="Decisions API（OpenAI）"
+                title={t('decisionsTitle')}
                 result={results.decisions}
                 questions={judgedQuestions}
                 pricing={DECISIONS_PRICING}
@@ -259,7 +296,7 @@ export function Demo() {
           pointerEvents: 'none',
         }}
       >
-        Made by{' '}
+        {t('madeBy')}{' '}
         <Link
           href="https://uxm.jp"
           target="_blank"
@@ -269,7 +306,7 @@ export function Demo() {
         >
           Studio UXM
         </Link>{' '}
-        · Built with Claude — use the source at your own risk ·{' '}
+        · {t('disclaimer')} ·{' '}
         {/* このアプリと、使っているオープンソースのライセンス（ビルド時に scripts/generate-third-party-licenses.mjs で生成） */}
         <Link
           href="/third-party-licenses.txt"
@@ -278,7 +315,7 @@ export function Demo() {
           color="inherit"
           sx={{ pointerEvents: 'auto', fontWeight: 600 }}
         >
-          Licenses
+          {t('licenses')}
         </Link>
       </Typography>
     </Box>

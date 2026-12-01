@@ -14,6 +14,7 @@ import Typography from '@mui/material/Typography'
 import DataObjectIcon from '@mui/icons-material/DataObject'
 import type { Answer, ApiResult, Pricing, Probability, Question } from '@/lib/types'
 import { JsonModal } from './JsonModal'
+import { useLocale } from './Locale'
 
 type Props = {
   title: string
@@ -45,6 +46,7 @@ const MANY_OPTIONS = 12
 const TOP_OPTIONS = 10
 
 function ChoiceBars({ items, highlight }: { items: BarItem[]; highlight?: string }) {
+  const { t } = useLocale()
   const [showAll, setShowAll] = useState(false)
   if (items.length <= MANY_OPTIONS) return <Bars items={items} highlight={highlight} />
   const sorted = [...items].sort((a, b) => b.probability - a.probability)
@@ -52,12 +54,12 @@ function ChoiceBars({ items, highlight }: { items: BarItem[]; highlight?: string
   return (
     <Stack spacing={1}>
       <Typography variant="caption" color="text.secondary">
-        選択肢 {items.length} 件を確率の高い順に表示{showAll ? '' : `（上位 ${TOP_OPTIONS} 件）`}
+        {t('sortedOptions', { count: items.length })}{showAll ? '' : t('topOptions', { count: TOP_OPTIONS })}
       </Typography>
       <Bars items={shown} highlight={highlight} />
       <Box>
         <Button size="small" onClick={() => setShowAll((v) => !v)}>
-          {showAll ? '上位だけを表示' : `残り ${items.length - TOP_OPTIONS} 件を表示`}
+          {showAll ? t('showTop') : t('showRest', { count: items.length - TOP_OPTIONS })}
         </Button>
       </Box>
     </Stack>
@@ -135,6 +137,7 @@ function withDescriptions(items: Probability[], q: Question | undefined): BarIte
 }
 
 function AnswerView({ answer, question }: { answer: Answer; question?: Question }) {
+  const { t } = useLocale()
   switch (answer.kind) {
     case 'choice':
       return (
@@ -151,7 +154,7 @@ function AnswerView({ answer, question }: { answer: Answer; question?: Question 
           <AnswerHead name={answer.name} kind="Score" question={question} />
           <Main
             value={answer.score.toFixed(2)}
-            sub={`最も確率が高い段階：${top.label}（${top.key}）　Confidence ${answer.confidence.toFixed(3)}`}
+            sub={`${t('topLevel', { label: top.label, index: top.key })} · Confidence ${answer.confidence.toFixed(3)}`}
           />
           <Bars
             items={withDescriptions(answer.probabilities, question).map((p) => ({ ...p, label: `${p.key}: ${p.label}` }))}
@@ -164,12 +167,12 @@ function AnswerView({ answer, question }: { answer: Answer; question?: Question 
       return (
         <Box>
           <AnswerHead name={answer.name} kind="Noul / predicate" question={question} />
-          <Main value={pct(answer.probability)} sub="「はい」の確率" />
+          <Main value={pct(answer.probability)} sub={t('yesProbability')} />
           <Bars
             items={[
               {
                 key: 'yes',
-                label: 'はい',
+                label: t('yes'),
                 probability: answer.probability,
                 description: question?.kind === 'predicate' ? question.whenTrue : undefined,
               },
@@ -177,19 +180,26 @@ function AnswerView({ answer, question }: { answer: Answer; question?: Question 
           />
         </Box>
       )
+    case 'unselected-branch':
+      return (
+        <Box>
+          <AnswerHead name={answer.name} kind="Choice" question={question} />
+          <Typography color="text.secondary">{t('unselectedBranch')}</Typography>
+        </Box>
+      )
     case 'refusal':
       return (
         <Box>
           <AnswerHead name={answer.name} kind="refusal" question={question} />
-          <Typography color="text.secondary">回答が返りませんでした（refusal）。</Typography>
+          <Typography color="text.secondary">{t('refusal')}</Typography>
         </Box>
       )
     case 'unsupported':
       return (
         <Box>
-          <AnswerHead name={answer.name} kind="対象外" question={question} />
+          <AnswerHead name={answer.name} kind={t('unsupported')} question={question} />
           <Alert severity="info" variant="outlined">
-            {answer.reason}
+            {t(answer.reason)}
           </Alert>
         </Box>
       )
@@ -222,9 +232,13 @@ function Stat({ label, children, sub }: { label: string; children: ReactNode; su
 }
 
 export function ResultPanel({ title, result, note, questions, pricing }: Props) {
+  const { t } = useLocale()
   const [open, setOpen] = useState(false)
   const hasJson = result.state === 'ok' || result.state === 'error' || result.state === 'loading'
   const rows = panelRows(questions.length)
+  const errorMessage = result.state === 'error'
+    ? (result.error.code ? t(result.error.code) : result.error.message)
+    : undefined
   // 区切り線は各行の上に引く（CardContent ではなく行ごとに置くため）
   const rowSx = { px: 2, py: 2, borderTop: 1, borderColor: 'divider', minWidth: 0 }
 
@@ -242,7 +256,7 @@ export function ResultPanel({ title, result, note, questions, pricing }: Props) 
         action={
           hasJson && (
             <Button size="small" variant="outlined" startIcon={<DataObjectIcon />} onClick={() => setOpen(true)}>
-              JSONを表示
+              {t('viewJson')}
             </Button>
           )
         }
@@ -251,28 +265,27 @@ export function ResultPanel({ title, result, note, questions, pricing }: Props) 
       {result.state === 'ok' ? (
         <>
           <Stack direction="row" spacing={4} useFlexGap sx={{ ...rowSx, flexWrap: 'wrap' }}>
-            <Stat label="応答時間（API）" sub={`ブラウザからの往復 ${msText(result.roundTripMs)}`}>
+            <Stat label={t('responseTime')} sub={t('roundTrip', { time: msText(result.roundTripMs) })}>
               <Typography variant="h5" sx={{ fontWeight: 700, fontVariantNumeric: 'tabular-nums' }}>
                 {msText(result.ms)}
               </Typography>
             </Stat>
-            <Stat label="トークン（レスポンスの usage）" sub={`出力 ${fmtTokens(result.usage.output)} Token`}>
+            <Stat label={t('tokens')} sub={t('outputTokens', { count: fmtTokens(result.usage.output) })}>
               <Typography variant="h5" sx={{ fontWeight: 700, fontVariantNumeric: 'tabular-nums' }}>
-                入力 {fmtTokens(result.usage.input)} Token
+                {t('inputTokens', { count: fmtTokens(result.usage.input) })}
               </Typography>
             </Stat>
-            <Stat label="モデル（レスポンスの値）">
+            <Stat label={t('reportedModel')}>
               <Typography sx={{ fontFamily: 'monospace', fontWeight: 600 }}>{result.model}</Typography>
             </Stat>
             <Stat
-              label="推定課金額"
+              label={t('estimatedCost')}
               sub={
                 <>
-                  ${fmtUnitPrice(pricing.usdPerMillionInputTokens)} / MTokenで推定。正確な金額は
+                  {t('unitPrice', { price: fmtUnitPrice(pricing.usdPerMillionInputTokens) })}{' '}
                   <Link href={pricing.docUrl} target="_blank" rel="noopener noreferrer">
-                    公式ドキュメント
+                    {t('docs')}
                   </Link>
-                  を確認してください
                 </>
               }
             >
@@ -291,23 +304,23 @@ export function ResultPanel({ title, result, note, questions, pricing }: Props) 
         </>
       ) : (
         <Box sx={{ ...rowSx, gridRow: `span ${rows - 1}` }}>
-          {result.state === 'idle' && <Typography color="text.secondary">「判定する」を押すと結果が出ます。</Typography>}
-          {result.state === 'no-key' && <Alert severity="warning">キー未設定のため、呼び出していません。「設定」タブで APIキーを入力してください</Alert>}
-          {result.state === 'unsupported' && <Alert severity="info">{result.reason}</Alert>}
+          {result.state === 'idle' && <Typography color="text.secondary">{t('idle')}</Typography>}
+          {result.state === 'no-key' && <Alert severity="warning">{t('noKey')}</Alert>}
+          {result.state === 'unsupported' && <Alert severity="info">{t(result.reason)}</Alert>}
           {result.state === 'loading' && (
             <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
               <CircularProgress size={20} />
-              <Typography color="text.secondary">判定中…</Typography>
+              <Typography color="text.secondary">{t('running')}</Typography>
             </Stack>
           )}
           {result.state === 'error' && (
             <Alert severity="error">
               <Typography sx={{ fontWeight: 700 }}>
-                エラー{result.error.status !== undefined && `（HTTP ${result.error.status}）`}
+                {result.error.status === undefined ? t('error') : t('httpError', { status: result.error.status })}
                 {result.ms !== null && `　${msText(result.ms)}`}
               </Typography>
               <Typography variant="body2" sx={{ mt: 0.5 }}>
-                {result.error.message}
+                {errorMessage}
               </Typography>
               {result.error.body !== undefined && (
                 <Box component="pre" sx={{ mt: 1, mb: 0, whiteSpace: 'pre-wrap', wordBreak: 'break-all', fontSize: 12 }}>
@@ -322,13 +335,13 @@ export function ResultPanel({ title, result, note, questions, pricing }: Props) 
       {hasJson && (
         <JsonModal
           open={open}
-          title={`${title}：リクエスト／レスポンス`}
+          title={t('requestResponse', { title })}
           request={result.request}
           response={
             result.state === 'ok'
               ? result.response
               : result.state === 'error'
-                ? { status: result.error.status ?? null, body: result.error.body ?? null, message: result.error.message }
+                ? { status: result.error.status ?? null, body: result.error.body ?? null, message: errorMessage }
                 : undefined
           }
           onClose={() => setOpen(false)}

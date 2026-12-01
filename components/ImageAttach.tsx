@@ -6,8 +6,9 @@ import Stack from '@mui/material/Stack'
 import Typography from '@mui/material/Typography'
 import AddPhotoAlternateIcon from '@mui/icons-material/AddPhotoAlternate'
 import CloseIcon from '@mui/icons-material/Close'
+import { useLocale } from './Locale'
 
-export type AttachedImage = { name: string; dataUrl: string; bytes: number }
+export type AttachedImage = { name: string; dataUrl: string; bytes: number; pastedFormat?: string }
 
 type Props = {
   image: AttachedImage | null
@@ -27,32 +28,34 @@ const readAsDataUrl = (file: File) =>
 const RECOMMENDED_BYTES = 1024 * 1024
 const UNSTABLE_BYTES = 3 * 1024 * 1024
 
-function sizeLevel(bytes: number): { color: string; message: string } {
+function sizeLevel(bytes: number) {
   if (bytes > UNSTABLE_BYTES)
-    return { color: 'error.main', message: '3MBを超えています。送信に失敗することがあります。1MB以内に縮小してください' }
+    return { color: 'error.main', message: 'imageTooLarge' as const }
   if (bytes > RECOMMENDED_BYTES)
-    return { color: 'warning.main', message: '1MBを超えています（1MB以内推奨）。画像の判定は Decisions API のみ' }
-  return { color: 'text.secondary', message: '画像の判定は Decisions API のみ' }
+    return { color: 'warning.main', message: 'imageLarge' as const }
+  return { color: 'text.secondary', message: 'imageOnlyDecisions' as const }
 }
 
 const fmtBytes = (n: number) => (n < 1024 * 1024 ? `${(n / 1024).toFixed(0)} KB` : `${(n / 1024 / 1024).toFixed(1)} MB`)
 
 // 画像の問い（例：商品写真の破損の確認）用。Decisions API には data URL（base64）で渡す
 export function ImageAttach({ image, onChange }: Props) {
-  const [error, setError] = useState<string | null>(null)
+  const { t } = useLocale()
+  const [error, setError] = useState<'invalidImage' | 'imageReadError' | null>(null)
+  const size = image ? sizeLevel(image.bytes) : null
 
   const pick = useCallback(
-    async (file: File | undefined, name?: string) => {
+    async (file: File | undefined, pastedFormat?: string) => {
       setError(null)
       if (!file) return
       if (!file.type.startsWith('image/')) {
-        setError('画像ファイルを選んでください')
+        setError('invalidImage')
         return
       }
       try {
-        onChange({ name: name ?? file.name, dataUrl: await readAsDataUrl(file), bytes: file.size })
+        onChange({ name: file.name, dataUrl: await readAsDataUrl(file), bytes: file.size, pastedFormat })
       } catch {
-        setError('画像を読み込めませんでした')
+        setError('imageReadError')
       }
     },
     [onChange],
@@ -65,7 +68,7 @@ export function ImageAttach({ image, onChange }: Props) {
       const file = [...(e.clipboardData?.files ?? [])].find((f) => f.type.startsWith('image/'))
       if (!file) return
       e.preventDefault()
-      void pick(file, `貼り付けた画像（${file.type.replace('image/', '')}）`)
+      void pick(file, file.type.replace('image/', ''))
     }
     window.addEventListener('paste', onPaste)
     return () => window.removeEventListener('paste', onPaste)
@@ -74,7 +77,7 @@ export function ImageAttach({ image, onChange }: Props) {
   return (
     <Stack direction="row" spacing={2} sx={{ alignItems: 'center', flexWrap: 'wrap' }} useFlexGap>
       <Button component="label" variant="outlined" startIcon={<AddPhotoAlternateIcon />}>
-        画像を添付
+        {t('attachImage')}
         <input
           hidden
           type="file"
@@ -86,34 +89,33 @@ export function ImageAttach({ image, onChange }: Props) {
           }}
         />
       </Button>
-      {image ? (
+      {image && size ? (
         <Stack direction="row" spacing={1.5} sx={{ alignItems: 'center' }}>
           <Box
             component="img"
             src={image.dataUrl}
-            alt="添付した画像"
+            alt={t('attachedImage')}
             sx={{ height: 56, maxWidth: 96, objectFit: 'cover', borderRadius: 1, border: 1, borderColor: 'divider' }}
           />
           <Box>
-            <Typography variant="body2">{image.name}</Typography>
-            <Typography variant="caption" component="div" sx={{ color: sizeLevel(image.bytes).color }}>
-              {fmtBytes(image.bytes)}・{sizeLevel(image.bytes).message}
+            <Typography variant="body2">{image.pastedFormat ? t('pastedImage', { format: image.pastedFormat }) : image.name}</Typography>
+            <Typography variant="caption" component="div" sx={{ color: size.color }}>
+              {fmtBytes(image.bytes)} · {t(size.message)}
             </Typography>
           </Box>
           <Button size="small" startIcon={<CloseIcon />} onClick={() => onChange(null)}>
-            外す
+            {t('removeImage')}
           </Button>
         </Stack>
       ) : (
         <Typography variant="body2" color="text.secondary">
-          ボタンから選ぶか、画像をコピーしてこの画面に貼り付け（Ctrl+V / ⌘V）できます。添付すると「画像」の付いた問いも
-          このアプリでは、画像は Decisions API に送信します。
-          <strong>画像は1MB以内を推奨</strong>します。3MB前後を超えると、送信に失敗するなど動作が不安定になります。
+          {t('imageHelp')}{' '}
+          {t('imageLimit')}
         </Typography>
       )}
       {error && (
         <Typography variant="body2" color="error">
-          {error}
+          {t(error)}
         </Typography>
       )}
     </Stack>

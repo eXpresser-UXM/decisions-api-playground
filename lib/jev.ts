@@ -82,9 +82,6 @@ export function buildJevRequest(questions: Question[], text: string): JevRequest
   }
 }
 
-/** このプレイグラウンドでは Jev にテキストのみ送る */
-export const JEV_IMAGE_UNSUPPORTED = 'このアプリでは Jev に画像を送信しません'
-
 export function parseJevResponse(questions: Question[], res: JevResponse): Answer[] {
   return questions.map((q): Answer => {
     const a = res.answers[q.name]

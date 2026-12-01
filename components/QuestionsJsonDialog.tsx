@@ -14,15 +14,13 @@ import CheckIcon from '@mui/icons-material/Check'
 import CloseIcon from '@mui/icons-material/Close'
 import { parseQuestionsJson } from '@/lib/questionValidation'
 import type { Question } from '@/lib/types'
+import { JsonEditorLoading } from './JsonEditorLoading'
+import { useLocale } from './Locale'
 
 // 開いたときに初めて Monaco を読み込む
 const JsonEditor = dynamic(() => import('./JsonEditor'), {
   ssr: false,
-  loading: () => (
-    <Typography color="text.secondary" sx={{ p: 2 }}>
-      エディタを読み込み中…
-    </Typography>
-  ),
+  loading: JsonEditorLoading,
 })
 
 type Props = {
@@ -33,13 +31,14 @@ type Props = {
 
 /** Questions 全体を JSON（このアプリの共通形式）で編集する。開くたびにマウントし直す前提 */
 export function QuestionsJsonDialog({ questions, onApply, onClose }: Props) {
+  const { locale, t } = useLocale()
   const [initial] = useState(() => JSON.stringify(questions, null, 2))
   const [text, setText] = useState(initial)
   const [errors, setErrors] = useState<string[]>([])
   const [copied, setCopied] = useState(false)
 
   const apply = () => {
-    const result = parseQuestionsJson(text)
+    const result = parseQuestionsJson(text, locale)
     if ('errors' in result) {
       setErrors(result.errors)
       return
@@ -55,11 +54,10 @@ export function QuestionsJsonDialog({ questions, onApply, onClose }: Props) {
 
   return (
     <Dialog open onClose={onClose} fullWidth maxWidth="lg" slotProps={{ paper: { sx: { height: '85vh' } } }}>
-      <DialogTitle>Questions を JSON で編集</DialogTitle>
+      <DialogTitle>{t('editJson')}</DialogTitle>
       <DialogContent dividers sx={{ display: 'flex', flexDirection: 'column', gap: 1, p: 0 }}>
         <Typography variant="caption" color="text.secondary" sx={{ px: 2, pt: 1 }}>
-          このアプリの共通形式です。kind は choice・score・predicate（Jev の Noul）のどれか。画像の問いには
-          &quot;image&quot;: true を付けます。「適用」で一覧に反映し、各 API の形式には判定時に変換します。
+          {t('editJsonHelp')}
         </Typography>
         <Box sx={{ flex: 1, minHeight: 0, borderTop: 1, borderColor: 'divider' }}>
           <JsonEditor
@@ -81,13 +79,13 @@ export function QuestionsJsonDialog({ questions, onApply, onClose }: Props) {
       </DialogContent>
       <DialogActions>
         <Button onClick={copy} startIcon={copied ? <CheckIcon /> : <ContentCopyIcon />} sx={{ mr: 'auto' }}>
-          {copied ? 'コピーしました' : 'コピー'}
+          {copied ? t('copied') : t('copy')}
         </Button>
         <Button startIcon={<CloseIcon />} onClick={onClose}>
-          キャンセル
+          {t('cancel')}
         </Button>
         <Button variant="contained" startIcon={<CheckIcon />} onClick={apply} disabled={errors.length > 0}>
-          適用
+          {t('apply')}
         </Button>
       </DialogActions>
     </Dialog>
