@@ -1,5 +1,7 @@
 # Jev + OpenAI Decisions API Playground
 
+**日本語** · [English](README.en.md)
+
 同じ文章と問いを、TypeSafe の **Jev** と OpenAI の **Decisions API** に同時に投げて、
 判定結果・応答時間・トークン数・推定課金額を左右に並べて比べるプレイグラウンドです。
 
@@ -25,6 +27,7 @@ Jev と Decisions API は、どちらも「文章について決まった形の�
 - LLM の入出力のガードレール、G-Eval による回答の品質評価
 - 問いの文面を書き換えると答えがどう変わるか、日本語と英語で結果がどう違うか
 - 選択肢が47〜183個ある Choice や、100問の Noul を一度に聞いたときの答えと応答時間（耐久テスト）
+- **Guess the Japanese Food** で、100品から料理を当て、ルーツと味覚5軸を判定する日英ハンズオン。[遊び方](docs/usage.md#guess-the-japanese-food)
 
 問いの種類は3つです（呼び方は API によって少し違います）。
 
@@ -53,9 +56,9 @@ DX道場（2026/10/14）のデモ・ハンズオン用に作りました（[イ�
 インストールは不要です。ただし、**APIキーは自分で用意する必要があります**（サイトにはキーを用意していません）。
 
 1. **APIキーを用意する**：[TypeSafe](https://console.typesafe.ai/keys) と [OpenAI](https://platform.openai.com/api-keys) の管理画面でキーを作ります（どちらも利用料金がかかります。専用のキーを作り、利用額の上限を設定してください）
-2. https://decisions-api-playground.vercel.app/ を開く（最初は「設定」画面が開きます）
+2. [プレイグラウンド](https://decisions-api-playground.vercel.app/)を開く。英語で使う場合は、画面上部の「表示言語」で「English」を選びます
 3. **「設定」画面で APIキーを入力**し、「判定画面へ」を押す（片方のキーだけでも使えます）
-4. 「サンプル一覧を開く」からサンプルを選び、「判定する」を押す
+4. 「サンプル一覧を開く」から「サンプル言語」と「用途」で絞り込む。サンプルを選び、「判定する」を押す
 5. 左（Jev）と右（Decisions API）の結果を見比べる
 6. 使い終わったら、各社の管理画面でキーを削除（無効化）する
 
@@ -133,7 +136,9 @@ TypeSafe API / OpenAI API
 | `components/ImageAttach.tsx` | 画像の添付・貼り付け |
 | `lib/types.ts` | API に依存しない共通の形（問い・答え・結果） |
 | `lib/jev.ts`・`lib/decisions.ts` | 共通の形 ⇔ 各 API の形の変換、モデル名、推定課金額の単価 |
-| `lib/samples.ts`・`lib/questions.ts` | サンプル一覧と、初期の Questions |
+| `lib/i18n.ts` | 日英の画面表示テキスト |
+| `lib/samplesJa.ts`・`lib/samplesEn.ts`・`lib/questions.ts` | 日英のサンプル一覧と初期の Questions |
+| `lib/japaneseFoodSamples.ts` | 日英の料理あてクイズとルーツの割り当て |
 | `lib/questionValidation.ts` | 問いの入力チェック（編集画面と JSON 編集で共通） |
 | `lib/apiClient.ts` | ブラウザ → Route Handler の呼び出しと、両 API の並列実行 |
 | `lib/serverConfig.ts` | サーバー側で使うキーとエンドポイントの決め方 |
@@ -162,6 +167,6 @@ git diff --cached | grep -n -E "sk-[A-Za-z0-9_-]{10,}|Bearer [A-Za-z0-9._-]{10,}
 
 このアプリは [MIT License](./LICENSE) です。
 
-使っているオープンソースのライセンスは、画面右下の「Licenses」から確認できます。
+使っているオープンソースのライセンスは、画面右下の「ライセンス」（英語表示では「Licenses」）から確認できます。
 一覧は `npm run dev`／`npm run build` の前に `scripts/generate-third-party-licenses.mjs` が自動で作ります
 （`package-lock.json` の本番用の依存と、各パッケージの LICENSE・NOTICE などのファイルから作成。生成したファイルはコミットしません）。
