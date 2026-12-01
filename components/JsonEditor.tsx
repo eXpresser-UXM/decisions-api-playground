@@ -6,6 +6,7 @@ import Editor, { loader } from '@monaco-editor/react'
 // editor.api だけを読み込むと、JSON 機能の遅延読み込み時にエディタ機能が後から登録され
 // 「depends on UNKNOWN service」エラーになるため、エディタ全体を先に読み込む
 import * as monaco from 'monaco-editor'
+import { useLocale } from './Locale'
 
 self.MonacoEnvironment = {
   getWorker(_workerId: string, label: string) {
@@ -23,11 +24,13 @@ type Props =
   | { value: string; readOnly: false; onChange: (value: string) => void }
 
 export default function JsonEditor(props: Props) {
+  const { t } = useLocale()
   const dark = window.matchMedia('(prefers-color-scheme: dark)').matches
   return (
     <Editor
       height="100%"
       language="json"
+      loading={<span>{t('editorLoading')}</span>}
       {...(props.readOnly
         ? { value: props.value }
         : { defaultValue: props.value, onChange: (v: string | undefined) => props.onChange(v ?? '') })}

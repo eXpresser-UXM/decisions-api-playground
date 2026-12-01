@@ -5,6 +5,7 @@
 // 上限：Jev は Choice 1問あたり255択・1リクエスト64,000トークンまで（https://docs.typesafe.ai/api, /models）。
 // Decisions API は公式ドキュメントに選択肢数・問い数の上限の記載がない（2026-10-13 確認）。超えた場合は API のエラーをそのまま表示する。
 // 文章はすべて架空のもの
+import type { SampleDefinition } from './samples'
 import type { Question } from './types'
 
 // ---- 都道府県あてクイズ ----
@@ -438,8 +439,10 @@ export const TAG_QUESTIONS: Question[] = TAGS.map(([name, label]) => ({
   instructions: `この問い合わせは「${label}」に当てはまるか？`,
 }))
 
-export const STRESS_SAMPLE_GROUPS = [
+export const STRESS_SAMPLE_GROUPS: SampleDefinition[] = [
   {
+    id: 'prefectures',
+    purpose: 'stress',
     title: '【耐久テスト】都道府県あてクイズ（Choice・47択）',
     description: '47都道府県から1つを選ぶ。選択肢は日本語名だけで、説明文はない',
     questions: PREFECTURE_QUESTIONS,
@@ -450,6 +453,8 @@ export const STRESS_SAMPLE_GROUPS = [
     ],
   },
   {
+    id: 'prefecture-regions',
+    purpose: 'stress',
     title: '【耐久テスト】都道府県＋地域あてクイズ（細かい版）',
     description:
       `都道府県の中の地域まで答える${PREFECTURE_REGION_QUESTIONS[0].kind === 'choice' ? PREFECTURE_REGION_QUESTIONS[0].options.length : ''}択（例：滋賀県・湖南）。` +
@@ -463,12 +468,16 @@ export const STRESS_SAMPLE_GROUPS = [
     ],
   },
   {
+    id: 'book-genres',
+    purpose: 'stress',
     title: '【耐久テスト】本のジャンル（Choice・100択）',
     description: `本・雑誌の細かいジャンル${ALL_GENRES.length}個から1つを選ぶ。下の2段階版と同じサンプルで結果を比べられる`,
     questions: GENRE_FLAT_QUESTIONS,
     samples: GENRE_SAMPLES,
   },
   {
+    id: 'book-genres-hierarchy',
+    purpose: 'stress',
     title: '【耐久テスト】本のジャンル・2段階版（大分類→小分類）',
     description:
       `大分類（${GENRE_GROUPS.length}択）と、大分類ごとの小分類（各${Math.min(...GENRE_GROUPS.map((g) => g.genres.length))}〜` +
@@ -478,6 +487,8 @@ export const STRESS_SAMPLE_GROUPS = [
     samples: GENRE_SAMPLES,
   },
   {
+    id: 'inquiry-tags',
+    purpose: 'stress',
     title: '【耐久テスト】問い合わせのタグ付け（Noul・100問）',
     description: `ネット書店の問い合わせに付けるタグ${TAGS.length}個を、1タグ＝1つの Noul（はい／いいえ）で一度に判定する`,
     questions: TAG_QUESTIONS,

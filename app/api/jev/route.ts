@@ -10,7 +10,7 @@ import type { ProxyEnvelope } from '@/lib/types'
 export async function POST(request: Request) {
   const target = resolveTarget(request, 'jev', 'TypeSafe')
   if ('error' in target) {
-    return Response.json({ ok: false, ms: null, error: { message: target.error } } satisfies ProxyEnvelope, {
+    return Response.json({ ok: false, ms: null, error: { message: target.error, code: 'apiKeyMissing' } } satisfies ProxyEnvelope, {
       status: 400,
     })
   }

@@ -1,3 +1,4 @@
+import type { Locale } from './i18n'
 import type { Question } from './types'
 
 // 書店サンプル（架空ネット書店の問い合わせ分類）の問い。画面の Questions の初期値にもなる
@@ -63,3 +64,57 @@ export const IMAGE_QUESTIONS: Question[] = [VISIBLE_DAMAGE, DAMAGE_LEVEL]
 
 /** 画面の Questions の初期値（画面で追加・編集・削除できる。再読み込みでこの値に戻る） */
 export const DEFAULT_QUESTIONS: Question[] = [...TEXT_QUESTIONS, ...IMAGE_QUESTIONS]
+
+export const DEFAULT_ENGLISH_QUESTIONS: Question[] = [
+  {
+    kind: 'choice',
+    name: 'route',
+    instructions: 'Which team should handle this inquiry?',
+    options: [
+      { value: 'faq', description: 'Policy / FAQ guidance (questions about shipping fees, cancellation terms, etc.)' },
+      { value: 'order', description: 'Order operations (checking, cancelling, or returning an order)' },
+      { value: 'delivery', description: 'Delivery status (where the package is, when it will arrive)' },
+      { value: 'human', description: 'A human agent (none of the above, or difficult to handle)' },
+    ],
+  },
+  {
+    kind: 'score',
+    name: 'attitude',
+    instructions: "How would you describe the customer's attitude?",
+    levels: [
+      { label: 'Calm', description: 'Composed, no emotional language' },
+      { label: 'Troubled', description: 'Expresses a problem or worry, but no dissatisfaction or anger' },
+      { label: 'Dissatisfied', description: 'Clearly unhappy with the store or service' },
+      { label: 'Angry', description: 'Strong anger or frustration (harsh words, exclamation marks, blame)' },
+    ],
+  },
+  {
+    kind: 'predicate',
+    name: 'needs_verification',
+    instructions: 'Does this request require identity verification (name and date of birth) before handling order information?',
+    whenTrue: "The customer asks to check, change, cancel, or return a specific order of their own",
+    whenFalse: "A general question about policies, shipping fees, or cancellation terms that doesn't involve personal order data",
+  },
+  {
+    kind: 'predicate',
+    name: 'visible_damage',
+    image: true,
+    instructions: 'Is the product visibly damaged, for example torn, cracked, or dented? Ignore shadows and packaging damage.',
+  },
+  {
+    kind: 'score',
+    name: 'damage_level',
+    image: true,
+    instructions: 'How badly is the product damaged? Ignore shadows and packaging damage.',
+    levels: [
+      { label: 'None', description: 'No visible product damage' },
+      { label: 'Minor', description: 'A small mark, crease, or dent that does not prevent use' },
+      { label: 'Major', description: 'Damage makes the product unusable or warrants a replacement' },
+    ],
+  },
+]
+
+export const DEFAULT_QUESTIONS_BY_LOCALE: Record<Locale, Question[]> = {
+  ja: DEFAULT_QUESTIONS,
+  en: DEFAULT_ENGLISH_QUESTIONS,
+}

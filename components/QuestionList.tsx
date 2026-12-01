@@ -11,6 +11,7 @@ import AddIcon from '@mui/icons-material/Add'
 import DataObjectIcon from '@mui/icons-material/DataObject'
 import DeleteForeverIcon from '@mui/icons-material/DeleteForever'
 import type { Question } from '@/lib/types'
+import { useLocale } from './Locale'
 import { KIND_ICON, KIND_LABEL, QuestionEditor } from './QuestionEditor'
 import { QuestionsJsonDialog } from './QuestionsJsonDialog'
 import { SectionTitle } from './SectionTitle'
@@ -23,20 +24,21 @@ type Props = {
 /** 編集中の対象：既存の問いの位置、または新規追加 */
 type Editing = { index: number } | { index: null } | null
 
-function summary(q: Question) {
+function summary(q: Question, yesNo: string) {
   switch (q.kind) {
     case 'choice':
       return q.options.map((o) => o.value).join(' / ')
     case 'score':
       return q.levels.map((l) => l.label).join(' → ')
     case 'predicate':
-      return 'はい／いいえ'
+      return yesNo
   }
 }
 
 // Questions（Jev の questions／Decisions API の questions）の一覧。追加・編集・削除はメモリ上だけで行う。
 // 初期の Questions に戻すときは、サンプル一覧から呼び出す
 export function QuestionList({ questions, onChange }: Props) {
+  const { t } = useLocale()
   const [editing, setEditing] = useState<Editing>(null)
   // ダイアログを開くたびに作り直して、前回の入力が残らないようにする
   const [editorKey, setEditorKey] = useState(0)
@@ -63,7 +65,7 @@ export function QuestionList({ questions, onChange }: Props) {
         action={
           <>
             <Button size="small" variant="contained" startIcon={<AddIcon />} onClick={() => open({ index: null })}>
-              追加
+              {t('add')}
             </Button>
             <Button size="small" variant="outlined" startIcon={<DataObjectIcon />} onClick={() => setJsonOpen(true)} sx={{ ml: 1 }}>
               JSON
@@ -71,16 +73,16 @@ export function QuestionList({ questions, onChange }: Props) {
           </>
         }
       >
-        Questions（問い）
+        {t('questions')}
         <Typography component="span" variant="body2" color="text.secondary" sx={{ ml: 1 }}>
-          {questions.length}問
+          {t('questionCount', { count: questions.length })}
         </Typography>
       </SectionTitle>
 
       <Box sx={{ flex: 1, overflowY: 'auto', maxHeight: 480 }}>
         {questions.length === 0 && (
           <Typography color="text.secondary" variant="body2" sx={{ p: 2 }}>
-            問いがありません。「追加」から追加してください。
+            {t('noQuestions')}
           </Typography>
         )}
         {questions.map((q, i) => (
@@ -104,19 +106,19 @@ export function QuestionList({ questions, onChange }: Props) {
                   {q.name}
                 </Typography>
                 <Chip size="small" variant="outlined" icon={KIND_ICON[q.kind]} label={KIND_LABEL[q.kind]} />
-                {q.image && <Chip size="small" color="info" variant="outlined" label="画像" />}
+                {q.image && <Chip size="small" color="info" variant="outlined" label={t('image')} />}
               </Stack>
               <Typography variant="caption" color="text.secondary" noWrap component="div">
                 {q.instructions}
               </Typography>
               <Typography variant="caption" color="text.secondary" noWrap component="div" sx={{ fontFamily: 'monospace' }}>
-                {summary(q)}
+                {summary(q, t('yesNo'))}
               </Typography>
             </Box>
             <IconButton
               size="small"
               color="error"
-              aria-label={`${q.name} を削除`}
+              aria-label={t('deleteQuestion', { name: q.name })}
               onClick={(e) => {
                 e.stopPropagation()
                 onChange(questions.filter((_, j) => j !== i))

@@ -1,6 +1,7 @@
 // OpenAI Decisions API 用の変換（共通形式 ⇔ Decisions API の形式）
 // 参照: https://developers.openai.com/api/docs/guides/decisions
 import type { Decision, DecisionCreateParams } from 'openai/resources/decisions'
+import type { Locale } from './i18n'
 import type { Answer, Pricing, Question, TokenUsage } from './types'
 
 export const DECISIONS_MODEL = 'gpt-6-luna'
@@ -16,7 +17,7 @@ export type DecisionsResponse = Decision
 
 type DecisionsQuestion = DecisionCreateParams['questions'][number]
 
-function toDecisionsQuestion(q: Question): DecisionsQuestion {
+function toDecisionsQuestion(q: Question, locale: Locale): DecisionsQuestion {
   switch (q.kind) {
     case 'choice':
       return {
@@ -36,8 +37,8 @@ function toDecisionsQuestion(q: Question): DecisionsQuestion {
     case 'predicate': {
       // predicate には true/false の補足欄がないため、補足は instructions に含める
       const notes = [
-        q.whenTrue && `「はい」とするのは：${q.whenTrue}`,
-        q.whenFalse && `「いいえ」とするのは：${q.whenFalse}`,
+        q.whenTrue && (locale === 'en' ? `Answer Yes when: ${q.whenTrue}` : `「はい」とするのは：${q.whenTrue}`),
+        q.whenFalse && (locale === 'en' ? `Answer No when: ${q.whenFalse}` : `「いいえ」とするのは：${q.whenFalse}`),
       ].filter(Boolean)
       return {
         type: 'predicate',
@@ -68,11 +69,12 @@ export function buildDecisionsInput(text: string, imageDataUrl?: string): Decisi
 export function buildDecisionsRequest(
   questions: Question[],
   input: DecisionCreateParams['input'],
+  locale: Locale = 'ja',
 ): DecisionsRequest {
   return {
     model: DECISIONS_MODEL,
     input,
-    questions: questions.map(toDecisionsQuestion),
+    questions: questions.map((question) => toDecisionsQuestion(question, locale)),
   }
 }
 

@@ -1,5 +1,9 @@
 # プレイグラウンドの使い方
 
+[English guide](usage.en.md)
+
+画面上部の「表示言語」で日本語・英語を切り替えられます。「サンプル一覧」では「サンプル言語」と「用途」を組み合わせて絞り込めます。初期表示では、画面と同じ言語のサンプルが表示されます。
+
 [README に戻る](../README.md)
 
 公開中のサイト：https://decisions-api-playground.vercel.app/

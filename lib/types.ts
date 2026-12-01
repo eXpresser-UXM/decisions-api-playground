@@ -37,7 +37,7 @@ export type Answer =
   | { kind: 'predicate'; name: string; probability: number }
   | { kind: 'refusal'; name: string }
   /** その API では判定できない問い（例：Jev に画像の問い） */
-  | { kind: 'unsupported'; name: string; reason: string }
+  | { kind: 'unsupported'; name: string; reason: 'noImage' }
 
 /** レスポンスの usage にあるトークン数（含まれない項目は undefined） */
 export type TokenUsage = { input?: number; output?: number }
@@ -49,6 +49,7 @@ export type ApiErrorInfo = {
   /** HTTP ステータスコード（通信エラー等で無い場合は undefined） */
   status?: number
   message: string
+  code?: 'requestTooLarge' | 'invalidProxyResponse' | 'apiKeyMissing'
   /** エラーのレスポンス本体 */
   body?: unknown
 }
@@ -66,7 +67,7 @@ export type ProxyEnvelope =
 export type ApiResult =
   | { state: 'idle' }
   | { state: 'no-key' }
-  | { state: 'unsupported'; reason: string }
+  | { state: 'unsupported'; reason: 'noJevQuestions' }
   | { state: 'loading'; request: unknown }
   | {
       state: 'ok'
