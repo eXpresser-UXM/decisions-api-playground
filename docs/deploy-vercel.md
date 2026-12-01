@@ -1,6 +1,6 @@
 # Vercel で公開する
 
-[README に戻る](../README.md)
+[English guide](deploy-vercel.en.md) · [README に戻る](../README.md)
 
 自分の Vercel アカウントにこのアプリを公開する手順と注意点です。
 まずは README の「[自分の PC で動かす](../README.md#自分の-pc-で動かす開発したい人向け)」で、手元で動くことを確認してください。
@@ -29,15 +29,17 @@
 参加者がキーを用意しなくても試せるように、ハンズオンの間だけサーバーにキーを登録する手順です。
 
 1. ハンズオン専用のキーを作り、各社の管理画面で**利用額の上限を低めに**設定する
-2. Vercel のプロジェクト設定 → Environment Variables で、`OPENAI_API_KEY`／`TYPESAFE_API_KEY` を登録する
+2. Vercel のプロジェクト設定の **Environment Variables** で、`OPENAI_API_KEY` と `TYPESAFE_API_KEY` を登録する。参加者に案内するデプロイの環境を選ぶ（Preview または Production）
 3. **再デプロイする**（環境変数の変更は、新しいデプロイにだけ反映されます）
-4. 設定画面に「環境変数（.env）の … を使用中」と表示されることを確認する
+4. 参加者向けの URL を開き、「設定」で各キーに「環境変数（.env）のキーを使用中」と表示されることを確認する。両方を設定すると、ページを開いたときに判定画面が表示される
 5. ハンズオンが終わったら：
    1. **各社の管理画面でキーを無効化する**（いちばん確実です）
    2. Vercel の環境変数を削除する
    3. **もう一度再デプロイする**（削除しても、再デプロイしないかぎり公開中のアプリはキーを持ったままです）
 
-キーを登録している間は、URL を知っている人なら誰でも使える状態です。登録はハンズオンの直前、削除は直後にしてください。
+キーを登録したデプロイにアクセスできる人は、このキーで判定できます。登録はハンズオンの直前、無効化と削除は直後に行ってください。環境変数の変更は新しいデプロイに反映されるため、終了時は先に提供元でキーを無効化します。[Vercel の環境変数の管理](https://vercel.com/docs/environment-variables/managing-environment-variables)
+
+料理あてクイズを使う場合は、参加者に表示言語とサンプル言語の選び方を案内してください。[日本語の手順](usage.md#guess-the-japanese-food) · [English instructions](usage.en.md#guess-the-japanese-food)
 
 ## エンドポイント
 
