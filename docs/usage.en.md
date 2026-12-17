@@ -22,7 +22,7 @@ The app sends your keys, text, and images through its server to the providers yo
 ## Choose a sample
 
 1. Select **Browse samples**.
-2. Choose a **Sample language** and a **Use case**. The library starts with samples in your display language. **All languages** and **All use cases** broaden the list.
+2. Choose a **Sample language** and a **Use case**. The library starts with samples in your display language. Japanese and English offer the same scenarios in the same order. **All languages** and **All use cases** broaden the list.
 3. Pick an example to fill **State** (the text to evaluate) and **Questions**. You can then edit the text or replace it with your own.
 
 Use cases include routing and classification, review and answer evaluation, guardrails, commands and automation, and stress testing.
