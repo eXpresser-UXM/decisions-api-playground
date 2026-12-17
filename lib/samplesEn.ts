@@ -63,6 +63,32 @@ const US_STATES =
 
 export const ENGLISH_SAMPLE_GROUPS: SampleDefinition[] = [
   {
+    id: 'copilot-routing',
+    purpose: 'routing',
+    title: 'Copilot demo · Microsoft 365 support routing',
+    description: 'Route a fictional support request and check whether it contains enough detail to start an investigation.',
+    textOnly: true,
+    questions: [
+      {
+        kind: 'choice', name: 'route', instructions: 'Which team should receive this request first?',
+        options: [
+          { value: 'Teams', description: 'Meetings, chats, and actions inside Teams' },
+          { value: 'SharePoint', description: 'Access to shared files, sites, or document libraries' },
+          { value: 'Account', description: 'Sign-in, account, or authentication issues' },
+          { value: 'Human', description: 'Human review when there is too little information to choose a team' },
+        ],
+      },
+      {
+        kind: 'predicate', name: 'has_enough_detail',
+        instructions: 'Is there enough information for the team to identify the affected item and symptom and start investigating?',
+      },
+    ],
+    samples: [
+      { text: 'A file shared in a Teams meeting shows “Access required” in SharePoint.', note: 'A request involving both Teams and SharePoint' },
+      { text: 'A file shared in a Teams meeting shows “Access required” in SharePoint. It is in the Presentation folder on the Demo Department site. I used the same account to sign in to Teams and SharePoint.', note: 'The same request with the location and sign-in context added' },
+    ],
+  },
+  {
     id: 'bookstore',
     purpose: 'routing',
     title: 'Online bookstore support',

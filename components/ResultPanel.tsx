@@ -24,7 +24,10 @@ type Props = {
   /** 判定した問い（行をそろえるため、また問いや選択肢の説明を出すために使う） */
   questions: Question[]
   /** 推定課金額の単価と、その根拠の公式ドキュメント */
-  pricing: Pricing
+  pricing?: Pricing
+  differing?: Set<string>
+  onRetry?: () => void
+  recorded?: boolean
 }
 
 const pct = (p: number) => `${(p * 100).toFixed(1)}%`
@@ -77,7 +80,7 @@ function Bars({ items, highlight }: { items: BarItem[]; highlight?: string }) {
               variant="body2"
               noWrap
               title={p.label}
-              sx={{ width: 120, flexShrink: 0, fontWeight: top ? 700 : 400, fontFamily: 'monospace' }}
+              sx={{ width: { xs: 90, lg: 104 }, flexShrink: 0, fontWeight: top ? 700 : 400, fontFamily: 'monospace' }}
             >
               {p.label}
             </Typography>
@@ -136,6 +139,16 @@ function withDescriptions(items: Probability[], q: Question | undefined): BarIte
   return items
 }
 
+function Confidence({ value }: { value: number }) {
+  const { t } = useLocale()
+  return (
+    <Box component="details" sx={{ mt: 1, fontSize: '0.75rem', color: 'text.secondary' }}>
+      <Box component="summary" sx={{ cursor: 'pointer' }}>{t('rawConfidence')}</Box>
+      {value.toFixed(3)}
+    </Box>
+  )
+}
+
 function AnswerView({ answer, question }: { answer: Answer; question?: Question }) {
   const { t } = useLocale()
   switch (answer.kind) {
@@ -143,8 +156,9 @@ function AnswerView({ answer, question }: { answer: Answer; question?: Question 
       return (
         <Box>
           <AnswerHead name={answer.name} kind="Choice" question={question} />
-          <Main value={answer.choice} sub={`Confidence ${answer.confidence.toFixed(3)}`} />
+          <Main value={answer.choice} sub="" />
           <ChoiceBars items={withDescriptions(answer.probabilities, question)} highlight={answer.choice} />
+          <Confidence value={answer.confidence} />
         </Box>
       )
     case 'score': {
@@ -154,12 +168,13 @@ function AnswerView({ answer, question }: { answer: Answer; question?: Question 
           <AnswerHead name={answer.name} kind="Score" question={question} />
           <Main
             value={answer.score.toFixed(2)}
-            sub={`${t('topLevel', { label: top.label, index: top.key })} · Confidence ${answer.confidence.toFixed(3)}`}
+            sub={t('topLevel', { label: top.label, index: top.key })}
           />
           <Bars
             items={withDescriptions(answer.probabilities, question).map((p) => ({ ...p, label: `${p.key}: ${p.label}` }))}
             highlight={top.key}
           />
+          <Confidence value={answer.confidence} />
         </Box>
       )
     }
@@ -175,6 +190,10 @@ function AnswerView({ answer, question }: { answer: Answer; question?: Question 
                 label: t('yes'),
                 probability: answer.probability,
                 description: question?.kind === 'predicate' ? question.whenTrue : undefined,
+              },
+              {
+                key: 'no', label: t('no'), probability: 1 - answer.probability,
+                description: question?.kind === 'predicate' ? question.whenFalse : undefined,
               },
             ]}
           />
@@ -231,7 +250,7 @@ function Stat({ label, children, sub }: { label: string; children: ReactNode; su
   )
 }
 
-export function ResultPanel({ title, result, note, questions, pricing }: Props) {
+export function ResultPanel({ title, result, note, questions, pricing, differing, onRetry, recorded }: Props) {
   const { t } = useLocale()
   const [open, setOpen] = useState(false)
   const hasJson = result.state === 'ok' || result.state === 'error' || result.state === 'loading'
@@ -246,13 +265,13 @@ export function ResultPanel({ title, result, note, questions, pricing }: Props) 
     // 親（ResultGrid）の行を subgrid で共有し、左右のカードで各行の高さをそろえる
     <Card
       variant="outlined"
-      sx={{ display: 'grid', gridTemplateRows: 'subgrid', gridRow: `span ${rows}`, rowGap: 0 }}
+      sx={{ display: 'grid', gridTemplateRows: 'subgrid', gridRow: `span ${rows}`, rowGap: 0, minWidth: 0 }}
     >
       <CardHeader
         title={title}
         subheader={note}
         slotProps={{ title: { variant: 'h6' }, subheader: { variant: 'caption' } }}
-        sx={{ alignItems: 'flex-start' }}
+        sx={{ alignItems: 'flex-start', '& .MuiCardHeader-content': { minWidth: 0, overflowWrap: 'anywhere' } }}
         action={
           hasJson && (
             <Button size="small" variant="outlined" startIcon={<DataObjectIcon />} onClick={() => setOpen(true)}>
@@ -280,31 +299,32 @@ export function ResultPanel({ title, result, note, questions, pricing }: Props) 
             </Stat>
             <Stat
               label={t('estimatedCost')}
-              sub={
+              sub={pricing && (
                 <>
                   {t('unitPrice', { price: fmtUnitPrice(pricing.usdPerMillionInputTokens) })}{' '}
                   <Link href={pricing.docUrl} target="_blank" rel="noopener noreferrer">
                     {t('docs')}
                   </Link>
                 </>
-              }
+              )}
             >
               <Typography variant="h5" sx={{ fontWeight: 700, fontVariantNumeric: 'tabular-nums' }}>
-                {result.usage.input === undefined
+                {result.usage.input === undefined || !pricing
                   ? '—'
                   : fmtUsd((result.usage.input * pricing.usdPerMillionInputTokens) / 1_000_000)}
               </Typography>
             </Stat>
           </Stack>
           {result.answers.map((a) => (
-            <Box key={a.name} sx={rowSx}>
+            <Box key={a.name} sx={{ ...rowSx, bgcolor: differing?.has(a.name) ? 'action.hover' : undefined }}>
+              {differing?.has(a.name) && <Chip size="small" label={t('answersDiffer')} sx={{ mb: 1 }} />}
               <AnswerView answer={a} question={questions.find((q) => q.name === a.name)} />
             </Box>
           ))}
         </>
       ) : (
         <Box sx={{ ...rowSx, gridRow: `span ${rows - 1}` }}>
-          {result.state === 'idle' && <Typography color="text.secondary">{t('idle')}</Typography>}
+          {result.state === 'idle' && <Typography color="text.secondary">{t(recorded ? 'notRecorded' : 'idle')}</Typography>}
           {result.state === 'no-key' && <Alert severity="warning">{t('noKey')}</Alert>}
           {result.state === 'unsupported' && <Alert severity="info">{t(result.reason)}</Alert>}
           {result.state === 'loading' && (
@@ -322,6 +342,7 @@ export function ResultPanel({ title, result, note, questions, pricing }: Props) 
               <Typography variant="body2" sx={{ mt: 0.5 }}>
                 {errorMessage}
               </Typography>
+              {onRetry && <Button size="small" onClick={onRetry} sx={{ mt: 1 }}>{t('retryModel')}</Button>}
               {result.error.body !== undefined && (
                 <Box component="pre" sx={{ mt: 1, mb: 0, whiteSpace: 'pre-wrap', wordBreak: 'break-all', fontSize: 12 }}>
                   {JSON.stringify(result.error.body, null, 2)}

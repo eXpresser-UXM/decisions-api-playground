@@ -38,7 +38,7 @@ export type Answer =
   | { kind: 'refusal'; name: string }
   | { kind: 'unselected-branch'; name: string }
   /** その API では判定できない問い（例：Jev に画像の問い） */
-  | { kind: 'unsupported'; name: string; reason: 'noImage' }
+  | { kind: 'unsupported'; name: string; reason: 'noImage' | 'unsupportedInput' | 'providerLimit' }
 
 /** レスポンスの usage にあるトークン数（含まれない項目は undefined） */
 export type TokenUsage = { input?: number; output?: number }
@@ -50,12 +50,12 @@ export type ApiErrorInfo = {
   /** HTTP ステータスコード（通信エラー等で無い場合は undefined） */
   status?: number
   message: string
-  code?: 'requestTooLarge' | 'invalidProxyResponse' | 'apiKeyMissing'
+  code?: 'requestTooLarge' | 'invalidProxyResponse' | 'apiKeyMissing' | 'connectionIncomplete' | 'invalidProviderResponse' | 'invalidModel'
   /** エラーのレスポンス本体 */
   body?: unknown
 }
 
-export type ApiId = 'jev' | 'decisions'
+export type ApiId = 'jev' | 'decisions' | 'foundry' | 'gemini'
 
 /**
  * Route Handler（app/api/*）がブラウザに返す共通の封筒。
@@ -68,7 +68,7 @@ export type ProxyEnvelope =
 export type ApiResult =
   | { state: 'idle' }
   | { state: 'no-key' }
-  | { state: 'unsupported'; reason: 'noJevQuestions' }
+  | { state: 'unsupported'; reason: 'noCompatibleQuestions' }
   | { state: 'loading'; request: unknown }
   | {
       state: 'ok'
@@ -84,7 +84,7 @@ export type ApiResult =
     }
   | { state: 'error'; request: unknown; ms: number | null; roundTripMs: number; error: ApiErrorInfo }
 
-export type Keys = { openai: string; typesafe: string }
+export type Keys = Record<ApiId, string>
 
 /** ブラウザ → Route Handler でキーを渡すヘッダー名 */
 export const KEY_HEADER = 'x-api-key'

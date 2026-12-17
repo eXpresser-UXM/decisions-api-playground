@@ -314,6 +314,32 @@ const gevalState = (answer: string) =>
 // 観点の文面は、論文のプロンプト（https://github.com/nlpyang/geval）の原文に近い言い回しで、回答評価向けに読み替えた
 export const JAPANESE_SAMPLE_GROUPS: SampleDefinition[] = [
   {
+    id: 'copilot-routing',
+    purpose: 'routing',
+    title: 'なんでもCopilot · Microsoft 365 の問い合わせ振り分け',
+    description: '架空の問い合わせを担当に振り分け、対応に必要な情報があるかを判定します。',
+    textOnly: true,
+    questions: [
+      {
+        kind: 'choice', name: 'route', instructions: '最初にこの問い合わせを受けるべき担当はどこですか？',
+        options: [
+          { value: 'Teams', description: '会議、チャット、Teams 内の操作' },
+          { value: 'SharePoint', description: '共有ファイル、サイト、ライブラリのアクセス権' },
+          { value: 'Account', description: 'サインイン、アカウント、認証' },
+          { value: 'Human', description: '記述から担当を決められない場合の有人確認' },
+        ],
+      },
+      {
+        kind: 'predicate', name: 'has_enough_detail',
+        instructions: '担当者が対象と症状を特定して、調査を始められる具体的な情報がありますか？',
+      },
+    ],
+    samples: [
+      { text: 'Teams の会議で共有された資料が、SharePoint では「アクセス権が必要」と表示されます。', note: 'Teams と SharePoint の境界にある問い合わせ' },
+      { text: 'Teams の会議で共有された資料が、SharePoint では「アクセス権が必要」と表示されます。資料は「デモ部門」サイトの「発表資料」フォルダーにあり、Teams と SharePoint には同じアカウントでサインインしています。', note: '場所とアカウントの条件を追記した問い合わせ' },
+    ],
+  },
+  {
     id: 'bookstore',
     purpose: 'routing',
     title: '架空ネット書店の問い合わせ分類',
