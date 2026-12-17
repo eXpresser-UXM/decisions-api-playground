@@ -1,5 +1,12 @@
 # Playground user guide
 
+On your first visit, choose one to four models in the setup wizard, then configure the API keys for the selected connections. If the required settings are available in the environment, select **Open playground**. You can switch between Japanese and English in the wizard or the playground.
+
+- **Copilot demo** selects Microsoft-Decision-1, Microsoft-Decision-1.1, Gemini Decision 2, and GPT-6 Luna. The sample library includes a fictional Microsoft 365 support request.
+- To configure Foundry through the environment, set the resource root and API key, then provide each selected model’s deployment name using `FOUNDRY_DECISION_1_DEPLOYMENT` or `FOUNDRY_DECISION_1_1_DEPLOYMENT`.
+- For a recorded demo, choose **Save comparison** after the run. **Open saved comparison** in the wizard can replay the file without credentials. The saved file includes the input and response.
+
+
 [日本語の使い方](usage.md) · [Back to the English README](../README.en.md)
 
 [Open the Playground](https://decisions-api-playground.vercel.app/) to evaluate the same text with Jev and the OpenAI Decisions API.
@@ -15,7 +22,7 @@ The app sends your keys, text, and images through its server to the providers yo
 ## Choose a sample
 
 1. Select **Browse samples**.
-2. Choose a **Sample language** and a **Use case**. The library starts with samples in your display language. **All languages** and **All use cases** broaden the list.
+2. Choose a **Sample language** and a **Use case**. The library starts with samples in your display language. Japanese and English offer the same scenarios in the same order. **All languages** and **All use cases** broaden the list.
 3. Pick an example to fill **State** (the text to evaluate) and **Questions**. You can then edit the text or replace it with your own.
 
 Use cases include routing and classification, review and answer evaluation, guardrails, commands and automation, and stress testing.

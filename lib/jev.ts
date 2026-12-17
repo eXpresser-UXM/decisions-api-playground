@@ -74,9 +74,9 @@ function toJevQuestion(q: Question): JevQuestion {
   }
 }
 
-export function buildJevRequest(questions: Question[], text: string): JevRequest {
+export function buildJevRequest(questions: Question[], text: string, model = JEV_MODEL): JevRequest {
   return {
-    model: JEV_MODEL,
+    model,
     state: text,
     questions: Object.fromEntries(questions.map((q) => [q.name, toJevQuestion(q)])),
   }

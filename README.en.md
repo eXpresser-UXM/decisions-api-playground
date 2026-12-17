@@ -1,13 +1,13 @@
-# Jev + OpenAI Decisions API Playground
+# Decisions API Playground
 
 [日本語](README.md) · **English**
 
-Send the same text and questions to TypeSafe’s **Jev** and the **OpenAI Decisions API**. Compare their answers, probabilities, latency, token usage, and estimated costs side by side.
+Run up to four decision models on the same input and questions. Compare probabilities, latency, token usage, and estimated costs across TypeSafe Jev, OpenAI Decisions API, Microsoft Foundry, and Gemini Decisions API.
 
 [Open the Playground](https://decisions-api-playground.vercel.app/) · [Read the user guide](docs/usage.en.md)
 
 > [!IMPORTANT]
-> The public Playground requires your own API key for at least one provider. Enter it in **Settings**. [Set up API keys](docs/usage.en.md#get-started)
+> Use the setup wizard to select models and enter API keys for the selected providers. [Set up API keys](docs/usage.en.md#get-started)
 
 The original demo was built for DX Dojo on October 14, 2026. [Slides in Japanese](https://www.docswell.com/s/eXpresser-UXM/53JQMD-2026-10-14-jev) · [Event page](https://dxdojo.connpass.com/event/408217/)
 

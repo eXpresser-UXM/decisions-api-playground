@@ -7,8 +7,8 @@ import { LocaleProvider } from "@/components/Locale";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "Jev + OpenAI Decisions API Playground",
-  description: "Jev と OpenAI Decisions API の判定を並べて比べるデモ",
+  title: "Decisions API Playground",
+  description: "同じ入力と問いで最大4つの判断モデルを比較する Playground",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

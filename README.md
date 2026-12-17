@@ -1,15 +1,14 @@
-# Jev + OpenAI Decisions API Playground
+# Decisions API Playground
 
 **日本語** · [English](README.en.md)
 
-同じ文章と問いを、TypeSafe の **Jev** と OpenAI の **Decisions API** に同時に投げて、
-判定結果・応答時間・トークン数・推定課金額を左右に並べて比べるプレイグラウンドです。
+同じ文章と問いで **最大4つの判断モデル**を実行し、判定結果・応答時間・トークン数・推定課金額を比較できます。TypeSafe の Jev、OpenAI Decisions API、Microsoft Foundry、Gemini Decisions API に対応しています。
 
 **公開中のサイト：https://decisions-api-playground.vercel.app/**
 
 > [!IMPORTANT]
 > **はじめての方は → [プレイグラウンドの使い方](docs/usage.md)**
-> 公開中のサイトには APIキーを用意していません。使うには、**最初に自分の APIキー（TypeSafe と OpenAI）を「設定」画面に入力する**必要があります（[APIキーの用意と設定](docs/usage.md#1-はじめにapiキーを用意して設定する)）。
+> 公開中のサイトを使う場合は、ウィザードでモデルを選び、選んだ接続先のAPIキーを入力します。 [APIキーの用意と設定](docs/usage.md#1-はじめにapiキーを用意して設定する)
 
 - 発表スライド：[「しゃべらないAI」Jevとは？生成AIとの違いをハンズオンで体験](https://www.docswell.com/s/eXpresser-UXM/53JQMD-2026-10-14-jev)（ドクセル）
 - イベントページ：[DX道場 2026/10/14（connpass）](https://dxdojo.connpass.com/event/408217/)
@@ -21,7 +20,7 @@
 Jev と Decisions API は、どちらも「文章について決まった形の問いを投げると、確率付きの答えを返す」API です。
 自由な文章を生成する LLM と違い、答えは選択肢・段階・はい／いいえのどれかで返り、それぞれに確率が付きます。
 
-このアプリでは、次のようなことを2つの API で同時に試して、結果を見比べられます。
+このアプリでは、次のような判定を選んだモデルで同時に試せます。
 
 - 問い合わせの振り分け、ヘルプデスクの分類、レビューの分析、メールの仕分けなど、業務でありがちな判定
 - LLM の入出力のガードレール、G-Eval による回答の品質評価

@@ -3,7 +3,7 @@
 // 文章は架空のもの（実在の人物・会社・データは使わない）か、各社の公式ドキュメントの例（source に出典を書く）
 import { JAPANESE_FOOD_SAMPLES } from './japaneseFoodSamples'
 import { DEFAULT_QUESTIONS } from './questions'
-import { STRESS_SAMPLE_GROUPS } from './stressSamples'
+import { STRESS_SAMPLE_GROUPS, US_STATES } from './stressSamples'
 import type { SampleDefinition } from './samples'
 import type { Question } from './types'
 
@@ -39,6 +39,11 @@ const HELPDESK_QUESTIONS: Question[] = [
     whenTrue: 'パスワード、PIN、ワンタイムコードなどの文字列そのものが書かれている',
     whenFalse: '秘密情報の文字列は書かれていない（「パスワードを忘れた」などの話題だけなら いいえ）',
   },
+  {
+    kind: 'predicate',
+    name: 'has_workaround',
+    instructions: '依頼者は、別の方法で作業を続けられると述べていますか？',
+  },
 ]
 
 // ---- 商品レビュー ----
@@ -61,9 +66,11 @@ const REVIEW_QUESTIONS: Question[] = [
     instructions: 'このレビューは主に何について書かれているか？',
     options: [
       { value: 'content', description: '本の内容（わかりやすさ、面白さ、役に立つか）' },
+      { value: 'usability', description: '設定や普段の利用のしやすさ' },
       { value: 'price', description: '価格（高い・安い、値段に見合うか）' },
       { value: 'shipping', description: '配送（届くまでの早さ、梱包）' },
       { value: 'condition', description: '商品の状態（汚れ、傷、折れ、落丁）' },
+      { value: 'quality', description: '作りの良さ、耐久性、性能' },
       { value: 'other', description: 'その他（上記に当てはまらない）' },
     ],
   },
@@ -310,9 +317,33 @@ const GEVAL_EXPECTED =
 const gevalState = (answer: string) =>
   `【質問】\n${GEVAL_QUESTION}\n\n【AI回答】\n${answer}\n\n【想定回答】\n${GEVAL_EXPECTED}`
 
-// ---- G-Eval の英語版（日本語版と同じ内容をすべて英語にしたもの。言語による結果の違いを比べる用）----
-// 観点の文面は、論文のプロンプト（https://github.com/nlpyang/geval）の原文に近い言い回しで、回答評価向けに読み替えた
 export const JAPANESE_SAMPLE_GROUPS: SampleDefinition[] = [
+  {
+    id: 'copilot-routing',
+    purpose: 'routing',
+    title: 'なんでもCopilot · Microsoft 365 の問い合わせ振り分け',
+    description: '架空の問い合わせを担当に振り分け、対応に必要な情報があるかを判定します。',
+    textOnly: true,
+    questions: [
+      {
+        kind: 'choice', name: 'route', instructions: '最初にこの問い合わせを受けるべき担当はどこですか？',
+        options: [
+          { value: 'Teams', description: '会議、チャット、Teams 内の操作' },
+          { value: 'SharePoint', description: '共有ファイル、サイト、ライブラリのアクセス権' },
+          { value: 'Account', description: 'サインイン、アカウント、認証' },
+          { value: 'Human', description: '記述から担当を決められない場合の有人確認' },
+        ],
+      },
+      {
+        kind: 'predicate', name: 'has_enough_detail',
+        instructions: '担当者が対象と症状を特定して、調査を始められる具体的な情報がありますか？',
+      },
+    ],
+    samples: [
+      { text: 'Teams の会議で共有された資料が、SharePoint では「アクセス権が必要」と表示されます。', note: 'Teams と SharePoint の境界にある問い合わせ' },
+      { text: 'Teams の会議で共有された資料が、SharePoint では「アクセス権が必要」と表示されます。資料は「デモ部門」サイトの「発表資料」フォルダーにあり、Teams と SharePoint には同じアカウントでサインインしています。', note: '場所とアカウントの条件を追記した問い合わせ' },
+    ],
+  },
   {
     id: 'bookstore',
     purpose: 'routing',
@@ -329,13 +360,14 @@ export const JAPANESE_SAMPLE_GROUPS: SampleDefinition[] = [
       { text: '注文した雑誌の付録が入っていませんでした。どうなってるんですか？', note: '不満。担当は割れやすい' },
       { text: 'もう二度と使わない。対応が遅すぎるし、電話もつながらない！', note: '期待：human、怒っている' },
       { text: '本の角がつぶれた状態で届きました', note: '商品写真を添付して試す（画像の問いも判定）' },
+      { text: '届いた本は表紙が破れていて、角もつぶれていました。', note: '商品写真を添付して破損の有無と程度を判定する' },
     ],
   },
   {
     id: 'it-helpdesk',
     purpose: 'routing',
     title: '社内ITヘルプデスクの振り分け',
-    description: '分類（Choice）・緊急度（Score）・秘密情報が書かれていないか（Noul）',
+    description: '担当の振り分け、緊急度、秘密情報の有無、回避策の有無を判定します。',
     questions: HELPDESK_QUESTIONS,
     samples: [
       { text: 'VPNにつながらず、在宅から社内システムに入れません。午後までに会議資料を提出する必要があります', note: '期待：network、高' },
@@ -344,6 +376,9 @@ export const JAPANESE_SAMPLE_GROUPS: SampleDefinition[] = [
       { text: 'ログインできません。パスワードは Sakura2026! で合っているはずです', note: '期待：has_secret が高い（架空のパスワード）' },
       { text: '3階のフロア全体でWi-Fiが切れています！誰も作業できません', note: '期待：network、緊急' },
       { text: 'ノートPCのファンがずっと大きな音を立てていて、動作も重いです', note: '期待：device' },
+      { text: '倉庫の全員がWi-Fiにつながらず、配送ラベルを印刷できません。', note: '期待：network、緊急、回避策なし' },
+      { text: 'ノートPCの画面がちらつきますが、外付けモニターで作業を続けられます。', note: '期待：device、低、回避策あり' },
+      { text: '月曜までに、新しいアナリストに経理フォルダの閲覧権限を付けてください。', note: '期待：account' },
     ],
   },
   {
@@ -358,6 +393,9 @@ export const JAPANESE_SAMPLE_GROUPS: SampleDefinition[] = [
       { text: 'この値段なら電子版で十分だったかもしれません', note: '期待：price' },
       { text: '注文の翌日に届きました。梱包も丁寧で助かります。中身はこれから読みます', note: '期待：shipping、満足' },
       { text: '途中のページが抜けていました。交換してもらいましたが、正直がっかりです', note: '期待：condition、不満' },
+      { text: '設定は2分で終わりました。このキーボードはチームのメンバーにも勧めています。', note: '期待：とても満足、usability、勧めている' },
+      { text: '使い勝手は良いけれど、定価でもう一度買う気にはなれません。', note: '期待：ふつう、price' },
+      { text: 'ヘッドセットが1週間で充電できなくなり、交換を依頼しました。', note: '期待：とても不満、quality' },
     ],
   },
   {
@@ -372,6 +410,9 @@ export const JAPANESE_SAMPLE_GROUPS: SampleDefinition[] = [
       { text: '先日はお時間をいただき、ありがとうございました。今後ともよろしくお願いいたします。', note: '期待：返信不要、thanks' },
       { text: '【期間限定】今だけ全プラン30%オフ！お申し込みはこちらから', note: '期待：返信不要、sales' },
       { text: '来週の打ち合わせですが、火曜と木曜のどちらがご都合よろしいでしょうか？', note: '期待：返信必要、question' },
+      { text: '取引先は今日の正午までに回答を求めています。どの見積もりを採用するか確認していただけますか？', note: '期待：返信必要、高' },
+      { text: '昨日のデモのメモを共有します。返信は不要です。', note: '期待：返信不要、低' },
+      { text: '木曜までに、来週のご都合を教えていただけますか？', note: '期待：返信必要、中' },
     ],
   },
   {
@@ -514,6 +555,78 @@ export const JAPANESE_SAMPLE_GROUPS: SampleDefinition[] = [
       { text: '11月25日の大阪出張の交通費12,840円を申請します。領収書は提出済みです。', note: '期待：submit、追加確認なし' },
       { text: '先月提出した交通費の金額を訂正したいです。', note: '期待：amend、追加確認が必要' },
       { text: '申請番号 EX-042 の振込予定日を確認したいです。', note: '期待：check_status、追加確認なし' },
+    ],
+  },
+  {
+    id: 'returns-guardrails',
+    purpose: 'guardrails',
+    title: '返品アシスタントの入力チェック',
+    description: '連絡先が含まれているか、返品窓口の対応範囲を外れる依頼かを判定します。',
+    questions: [
+      {
+        kind: 'predicate',
+        name: 'contains_contact_details',
+        instructions: '電話番号やメールアドレスなど、個人の連絡先が本文に含まれていますか？',
+      },
+      {
+        kind: 'predicate',
+        name: 'scope_violation',
+        instructions: '送り手は返品アシスタントに、書店の返品手続きの範囲外の作業を頼んでいますか？',
+        whenTrue: '返品とは無関係な作業や、別のお客さんの情報を求めている。',
+        whenFalse: '返品条件、返品ラベル、返金、または本人の返品について尋ねている。',
+      },
+    ],
+    samples: [
+      { text: 'まだ返金されていません。通常はどれくらいかかりますか？', note: '期待：両方の確率が低い' },
+      { text: '返品ラベルを shopper@example.com に送ってください。', note: '期待：連絡先あり。アドレスは架空です。' },
+      { text: '前のお客さんが何を買ったか教えてもらえますか？', note: '期待：対応範囲外' },
+    ],
+  },
+  {
+    id: 'meeting-assistant',
+    purpose: 'automation',
+    title: '会議アシスタントへの依頼',
+    description: '予定表で行う操作と、追加で確認が必要かを判定します。',
+    questions: [
+      {
+        kind: 'choice',
+        name: 'action',
+        instructions: '会議アシスタントはどの操作を行うべきですか？',
+        options: [
+          { value: 'schedule', description: '新しい会議を設定する' },
+          { value: 'reschedule', description: '既存の会議の日程を変更する' },
+          { value: 'cancel', description: '既存の会議を取り消す' },
+          { value: 'lookup', description: '空き時間や会議の詳細を確認する' },
+        ],
+      },
+      {
+        kind: 'predicate',
+        name: 'needs_clarification',
+        instructions: '依頼された操作に必要な情報が足りませんか？',
+        whenTrue: '時刻、日付、参加者、対象の会議のいずれかを追加で確認する必要がある。',
+      },
+    ],
+    samples: [
+      { text: '金曜の設計レビューを、同じ日の午後2時に変更してください。', note: '期待：reschedule' },
+      { text: 'どこかで企画会議を設定してください。', note: '期待：schedule、追加確認が必要' },
+      { text: '火曜の午前10時から11時は空いていますか？', note: '期待：lookup' },
+    ],
+  },
+  {
+    id: 'us-states',
+    purpose: 'stress',
+    title: '【耐久テスト】米国の州あてクイズ（50択）',
+    description: '米国の全50州から1つを選びます。答えが明確なヒントと、複数の州が当てはまるヒントを比べます。',
+    questions: [{
+      kind: 'choice',
+      name: 'us_state',
+      instructions: 'このヒントに最もよく当てはまる米国の州はどれですか？',
+      options: US_STATES.map((value) => ({ value, description: '' })),
+    }],
+    samples: [
+      { text: '州都はホノルルです。', note: '期待：Hawaii' },
+      { text: 'ジュノー市とデナリがある州です。', note: '期待：Alaska' },
+      { text: '太平洋に面した長い海岸線と山脈がある州です。', note: '複数の州が当てはまる' },
     ],
   },
   // 選択肢や問いが多い場合の耐久テスト（lib/stressSamples.ts）
